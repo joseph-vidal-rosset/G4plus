@@ -962,18 +962,25 @@ prove(Formula) :-
     subst_bicond(F1, F2),
 
     statistics(walltime, [Start|_]),
+    reset_limit_flag,
 
-    ( provable_at_level([] > [F2], minimal, Proof) ->
+    % Each level is capped: without a cap, a formula that nanoCoP has
+    % already validated but that G4+ cannot handle (Pelletier 47, for
+    % instance) makes proof search run indefinitely, and the fallback
+    % branch below is never reached. bounded_level/3 fails on
+    % inference_limit_exceeded, so the search moves on to the next level
+    % and finally to the nanoCoP-authority branch.
+    ( bounded_level(F2, minimal, Proof) ->
         write('--- Minimal logic ---'), nl,
         Logic = minimal,
         OutputProof = Proof
 
-    ; provable_at_level([] > [F2], intuitionistic, Proof) ->
+    ; bounded_level(F2, intuitionistic, Proof) ->
         write('--- Intuitionistic logic ---'), nl,
         Logic = intuitionistic,
         OutputProof = Proof
 
-    ; provable_at_level([] > [F2], classical, Proof) ->
+    ; bounded_level(F2, classical, Proof) ->
         write('--- Classical logic ---'), nl,
         Logic = classical,
         OutputProof = Proof
@@ -1004,6 +1011,31 @@ prove(Formula) :-
 % =========================================================================
 % HELPERS
 % =========================================================================
+
+% bounded_level(+Formula, +Level, -Proof)
+% provable_at_level/3 under an inference cap. Fails -- rather than
+% running on -- when the cap is hit, so prove/1 can fall through to the
+% next logical level and, if all three are exhausted, to the branch
+% where nanoCoP's verdict stands as the authority. Uses the same
+% classification budget as the TPTP path, so set_classification_profile/1
+% governs prove/1 and g4mic_decides/1 too.
+bounded_level(F2, Level, Proof) :-
+    classification_limit(Level, Limit),
+    catch(call_with_inference_limit(
+              provable_at_level([] > [F2], Level, Proof),
+              Limit, InfRes),
+          _, fail),
+    (   InfRes == inference_limit_exceeded
+    ->  nb_setval(g4_limit_hit, true), fail
+    ;   true
+    ).
+
+% reset_limit_flag/0 must be called before a run of bounded_level/3, so
+% that a caller can tell "G4+ gave up" from "the formula is not valid".
+reset_limit_flag :- nb_setval(g4_limit_hit, false).
+
+limit_was_hit :- catch(nb_getval(g4_limit_hit, true), _, fail).
+
 
 % Prepare a list of formulas
 % =========================================================================
@@ -1153,38 +1185,43 @@ g4mic_decides(Formula) :-
     prepare(FormulaCopy, [], F0),
     subst_neg(F0, F1),
     subst_bicond(F1, F2),
+    reset_limit_flag,
 
     % Follow the same logic progression as prove/1
     (   F2 = ((A => #) => #), A \= (_ => #)  ->
         % Double negation detected - try constructive first
         write('- Double negation detected -> Trying constructive logic first'), nl,
-        (   time(provable_at_level([] > [F2], minimal, _)) ->
+        (   time(bounded_level(F2, minimal, _)) ->
             write('Valid in minimal logic'), nl
-        ;   time(provable_at_level([] > [F2], intuitionistic, _)) ->
+        ;   time(bounded_level(F2, intuitionistic, _)) ->
             write('Valid in intuitionistic logic'), nl
-        ;
-            time(provable_at_level([] > [F2], classical, _)),
+        ;   time(bounded_level(F2, classical, _)) ->
             write('Valid in classical logic'), nl
+        ;
+            write('Undetermined: G4+ proof search exceeded limits'), nl
         )
     ; is_classical_pattern(F2) ->
         % Classical pattern detected - but still try constructive first!
         write('- Classical pattern detected -> Trying constructive logic first'), nl,
-        (   time(provable_at_level([] > [F2], minimal, _)) ->
+        (   time(bounded_level(F2, minimal, _)) ->
             write('Valid in minimal logic'), nl
-        ;   time(provable_at_level([] > [F2], intuitionistic, _)) ->
+        ;   time(bounded_level(F2, intuitionistic, _)) ->
             write('Valid in intuitionistic logic'), nl
-        ;
-            time(provable_at_level([] > [F2], classical, _)),
+        ;   time(bounded_level(F2, classical, _)) ->
             write('Valid in classical logic'), nl
+        ;
+            write('Undetermined: G4+ proof search exceeded limits'), nl
         )
     ;
         % Normal progression: minimal -> intuitionistic -> classical
-        ( time(provable_at_level([] > [F2], minimal, _)) ->
+        ( time(bounded_level(F2, minimal, _)) ->
             write('Valid in minimal logic'), nl
-        ; time(provable_at_level([] > [F2], intuitionistic, _)) ->
+        ; time(bounded_level(F2, intuitionistic, _)) ->
             write('Valid in intuitionistic logic'), nl
-        ; time(provable_at_level([] > [F2], classical, _)) ->
+        ; time(bounded_level(F2, classical, _)) ->
             write('Valid in classical logic'), nl
+        ;   limit_was_hit ->
+            write('Undetermined: G4+ proof search exceeded limits'), nl
         ;
             write('Failed to prove'), nl, fail
         )
@@ -1214,19 +1251,73 @@ g4mic_logic_level(Formula, Logic) :-
     subst_bicond(F1, F2),
     g4mic_logic_level_internal(F2, Logic).
 
-g4mic_logic_level_internal(F2, minimal) :-
-    catch(call_with_inference_limit(
-        provable_at_level([] > [F2], minimal, _), 10000000, InfRes), _, fail),
-    InfRes \== inference_limit_exceeded, !.
+% -------------------------------------------------------------------------
+% Classification budget
+% -------------------------------------------------------------------------
+% On the TPTP path nanoCoP has already settled Theorem/Unsatisfiable
+% before g4mic_logic_level/2 is called; the classification into minimal,
+% intuitionistic or classical is a bonus on top of a verdict that is
+% already in hand. The budget below is therefore a bound on what that
+% bonus is allowed to cost, not on what is needed to decide the problem.
+%
+% Measured on the 46 registered tests: the most expensive formula that
+% G4+ actually classifies (Lepage p.202 ex.14*-g, classical) needs
+% 1,153,662 inferences; every other one stays under 124,000. Spending
+% 100,000,000 to discover that a formula cannot be classified buys
+% nothing -- on Pelletier 47 that is 70 seconds of search after nanoCoP
+% answered in 0.6.
+%
+% Profiles, as (minimal, intuitionistic, classical):
+%   interactive  1M / 1M /  1M  -- default. Measured floor on the 46
+%                                  registered tests is between 100K and
+%                                  250K per level (below 250K, Lepage
+%                                  p.202 ex.14*-g stops being classified),
+%                                  so 1M is about 4x the floor. Pelletier
+%                                  47 then gives up in 3 seconds instead
+%                                  of 70. This is the profile a browser
+%                                  needs.
+%   thorough    10M /10M / 80M  -- the historical values. For batch runs
+%                                  where classifying an unusual problem
+%                                  matters more than latency.
+%
+% Set with set_classification_profile/1, or override one level with
+% set_classification_budget/2.
 
-g4mic_logic_level_internal(F2, intuitionistic) :-
-    catch(call_with_inference_limit(
-        provable_at_level([] > [F2], intuitionistic, _), 10000000, InfRes), _, fail),
-    InfRes \== inference_limit_exceeded, !.
+:- dynamic classification_budget/2.
 
-g4mic_logic_level_internal(F2, classical) :-
+classification_profile(interactive,  1000000,  1000000,  1000000).
+classification_profile(thorough,    10000000, 10000000, 80000000).
+
+set_classification_profile(Profile) :-
+    classification_profile(Profile, Min, Int, Cla), !,
+    retractall(classification_budget(_, _)),
+    assertz(classification_budget(minimal, Min)),
+    assertz(classification_budget(intuitionistic, Int)),
+    assertz(classification_budget(classical, Cla)).
+set_classification_profile(Profile) :-
+    format('% Unknown classification profile: ~w~n', [Profile]), fail.
+
+set_classification_budget(Level, Limit) :-
+    memberchk(Level, [minimal, intuitionistic, classical]),
+    integer(Limit), Limit > 0,
+    retractall(classification_budget(Level, _)),
+    assertz(classification_budget(Level, Limit)).
+
+classification_limit(Level, Limit) :-
+    (   classification_budget(Level, L)
+    ->  Limit = L
+    ;   classification_profile(interactive, Min, Int, Cla),
+        (   Level == minimal        -> Limit = Min
+        ;   Level == intuitionistic -> Limit = Int
+        ;   Limit = Cla
+        )
+    ).
+
+g4mic_logic_level_internal(F2, Level) :-
+    member(Level, [minimal, intuitionistic, classical]),
+    classification_limit(Level, Limit),
     catch(call_with_inference_limit(
-        provable_at_level([] > [F2], classical, _), 80000000, InfRes), _, fail),
+        provable_at_level([] > [F2], Level, _), Limit, InfRes), _, fail),
     InfRes \== inference_limit_exceeded, !.
 
 % =========================================================================
