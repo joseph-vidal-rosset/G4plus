@@ -2,18 +2,18 @@
 \fh x : \neg \mathbf{P}(Q \land \mathbf{F}Q) & PR\\
 \fa \fh x : \mathbf{P}Q \land \mathbf{F}Q & AS\\
 \fa \fa x : \mathbf{P}Q & $ \land E $ 2\\
+\fa \fa x : \mathbf{F}Q & $ \land E $ 2\\
 \fa \fa \fb \fw{s}\, s : Q & AS\\
 \fa \fa \fj s < x & AS\\
-\fa \fa \fa x : \mathbf{F}Q & $ \land E $ 2\\
 \fa \fa \fa \fb \fw{t}\, t : Q & AS\\
 \fa \fa \fa \fj x < t & AS\\
 \fa \fa \fa \fa \fh s < t & AS\\
 \fa \fa \fa \fa \fa s : \mathbf{F}Q & FI 7,9\\
-\fa \fa \fa \fa \fa s : Q \land \mathbf{F}Q & $ \land I $ 4,10\\
-\fa \fa \fa \fa \fa x : \mathbf{P}(Q \land \mathbf{F}Q) & PI 11,5\\
+\fa \fa \fa \fa \fa s : Q \land \mathbf{F}Q & $ \land I $ 5,10\\
+\fa \fa \fa \fa \fa x : \mathbf{P}(Q \land \mathbf{F}Q) & PI 11,6\\
 \fa \fa \fa \fa \fa x : \bot  & $ \to E $ 1,12\\
-\fa \fa \fa \fa x : \bot  & trans$_<$ 5,8,9-13\\
-\fa \fa \fa x : \bot  & FE 6,7-14\\
-\fa \fa x : \bot  & PE 3,4-15\\
+\fa \fa \fa \fa x : \bot  & trans$_<$ 6,8,9-13\\
+\fa \fa \fa x : \bot  & FE 4,7-14\\
+\fa \fa x : \bot  & PE 3,5-15\\
 \fa x : \neg (\mathbf{P}Q \land \mathbf{F}Q) & $ \to I $ 2-16\\
 \end{fitch}

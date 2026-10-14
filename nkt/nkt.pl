@@ -63,15 +63,32 @@
                  nkt_fitch_latex_string/3, nkt_fitch_html_string/3,
                  nkt_text/1, nkt_latex/1, nkt_latex_string/2,
                  nkt_fmt/3,
-                 nkt_html/2
+                 nkt_html/2, nkt_html/3
                ]).
+
+% Standard operators, local to this module: a host program (G4+ and
+% nanoCoP declare op(400, xfx, =), op(500, xfy, :), op(500, fy, !), ...)
+% must not change how this file is read.
+:- op(700, xfx, =).
+:- op(200, xfy, :).
+:- op(1100, xfy, '|').
+:- op(0, fy, !).
+:- op(0, xf, !).
+:- op(0, fy, ?).
+:- op(0, fy, ~).
+:- op(0, fx, $).
+:- op(0, xfy, &).
+:- op(0, xfy, =>).
+:- op(0, xfy, <=>).
+:- op(0, fy, all).
+:- op(0, fy, ex).
 
 :- use_module(library(lists)).
 :- use_module(library(apply)).
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.4.1').
+nkt_version('0.5.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -1072,87 +1089,124 @@ infc(5, 'QuinaryInfC').
 nkt_fitch_lines(Prems, Proof, Lines) :-
     length(Prems, NP),
     numlist_roles(NP, Roles),
-    foldl(fl_premise, Prems, Roles, s(1, [], [])-[], S1-_),
-    S1 = s(_, _, Ctx),
-    fl_proof(Proof, Ctx, 1, S1, s(_, Rev, _), _),
+    foldl(fl_premise, Prems, Roles, s(1, [], []), S1),
+    fl_proof(Proof, 1, S1, s(_, Rev, _), _),
     reverse(Rev, Lines).
 
 numlist_roles(0, []) :- !.
 numlist_roles(1, [hyp]) :- !.
 numlist_roles(N, [hyp_first|Rs]) :- N1 is N - 2, length(M, N1), maplist(=(hyp_mid), M), append(M, [hyp_last], Rs).
 
-fl_premise(C, Role, S0-_, S-_) :-
+fl_premise(C, Role, S0, S) :-
     fl_emit(1, Role, C, none, pr, S0, S1, N),
-    S1 = s(Nx, Rev, Ctx), S = s(Nx, Rev, [av(C, N)|Ctx]).
+    fl_add(C, N, S1, S).
 
-% state: s(NextNumber, ReversedLines, Ctx-at-top)  (Ctx passed separately below)
+% state: s(NextNumber, ReversedLines, Ctx); Ctx = [av(Item, Line)] visible lines
 fl_emit(D, Role, Item, Flag, Just, s(N, Rev, X), s(N1, [fl(N, D, Role, Item, Flag, Just)|Rev], X), N) :-
     N1 is N + 1.
 
-fl_proof(P, Ctx, _, S, S, L) :-
-    concl(P, C), memberchk(av(C, L), Ctx), !.
-fl_proof(lemma(_, _, P), Ctx, D, S0, S, L) :- !,
-    fl_proof(P, Ctx, D, S0, S, L).
-fl_proof(prem(C), _, D, S0, S, L) :- !,          % premise not listed: show it
-    fl_emit(D, plain, C, none, pr, S0, S, L).
-fl_proof(asm(C, _), _, D, S0, S, L) :- !,
-    fl_emit(D, plain, C, none, as, S0, S, L).
-fl_proof(rule(R, C, Ps, Ms), Ctx, D, S0, S, L) :-
-    fl_rule(R, C, Ps, Ms, Ctx, D, S0, S1, Refs),
-    fl_emit(D, plain, C, none, j(R, Refs), S1, S, L).
+fl_add(C, L, s(N, R, Ctx), s(N, R, [av(C, L)|Ctx])).
+
+fl_proof(P, _, S, S, L) :-
+    concl(P, C), S = s(_, _, Ctx), memberchk(av(C, L), Ctx), !.
+fl_proof(lemma(_, _, P), D, S0, S, L) :- !,
+    fl_proof(P, D, S0, S, L).
+fl_proof(prem(C), D, S0, S, L) :- !,             % premise not listed: show it
+    fl_emit(D, plain, C, none, pr, S0, S1, L), fl_add(C, L, S1, S).
+fl_proof(asm(C, _), D, S0, S, L) :- !,
+    fl_emit(D, plain, C, none, as, S0, S1, L), fl_add(C, L, S1, S).
+fl_proof(rule(R, C, Ps, Ms), D, S0, S, L) :-
+    fl_rule(R, C, Ps, Ms, D, S0, S1, Refs),
+    fl_emit(D, plain, C, none, j(R, Refs), S1, S2, L),
+    fl_add(C, L, S2, S).
 
 % rules with a subproof
-fl_rule(impI, lf(L, imp(A, _)), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
-    fl_sub([lf(L, A)-none], Sub, Ctx, D, S0, S, I-J).
-fl_rule(botE, lf(L, A), [Sub], [_], Ctx, D, S0, S, [I-J]) :- !,
-    fl_sub([lf(L, imp(A, bot))-none], Sub, Ctx, D, S0, S, I-J).
-fl_rule(gI(X), lf(L, _), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
-    fl_sub([rel(L, X)-X], Sub, Ctx, D, S0, S, I-J).
-fl_rule(hI(X), lf(L, _), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
-    fl_sub([rel(X, L)-X], Sub, Ctx, D, S0, S, I-J).
-fl_rule(pE(X), _, [Maj, Sub], _, Ctx, D, S0, S, [K, I-J]) :- !,
-    fl_proof(Maj, Ctx, D, S0, S1, K),
+fl_rule(impI, lf(L, imp(A, _)), [Sub], Ms, D, S0, S, [I-J]) :- !,
+    fl_sub([lf(L, A)-none], Ms, [], Sub, D, S0, S, I-J).
+fl_rule(botE, lf(L, A), [Sub], [M], D, S0, S, [I-J]) :- !,
+    fl_sub([lf(L, imp(A, bot))-none], [M], [], Sub, D, S0, S, I-J).
+fl_rule(gI(X), lf(L, _), [Sub], Ms, D, S0, S, [I-J]) :- !,
+    fl_sub([rel(L, X)-X], Ms, [X], Sub, D, S0, S, I-J).
+fl_rule(hI(X), lf(L, _), [Sub], Ms, D, S0, S, [I-J]) :- !,
+    fl_sub([rel(X, L)-X], Ms, [X], Sub, D, S0, S, I-J).
+fl_rule(pE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
+    fl_proof(Maj, D, S0, S1, K),
     concl(Maj, lf(B, p(A))),
-    fl_sub([lf(X, A)-X, rel(X, B)-none], Sub, Ctx, D, S1, S, I-J).
-fl_rule(fE(X), _, [Maj, Sub], _, Ctx, D, S0, S, [K, I-J]) :- !,
-    fl_proof(Maj, Ctx, D, S0, S1, K),
+    fl_sub([lf(X, A)-X, rel(X, B)-none], Ms, [X], Sub, D, S1, S, I-J).
+fl_rule(fE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
+    fl_proof(Maj, D, S0, S1, K),
     concl(Maj, lf(B, f(A))),
-    fl_sub([lf(X, A)-X, rel(B, X)-none], Sub, Ctx, D, S1, S, I-J).
-fl_rule(trans, _, [R1, R2, Sub], _, Ctx, D, S0, S, [K1, K2, I-J]) :- !,
-    fl_proof(R1, Ctx, D, S0, S1, K1),
-    fl_proof(R2, Ctx, D, S1, S2, K2),
+    fl_sub([lf(X, A)-X, rel(B, X)-none], Ms, [X], Sub, D, S1, S, I-J).
+fl_rule(trans, _, [R1, R2, Sub], Ms, D, S0, S, [K1, K2, I-J]) :- !,
+    fl_proof(R1, D, S0, S1, K1),
+    fl_proof(R2, D, S1, S2, K2),
     concl(R1, rel(A, _)), concl(R2, rel(_, C)),
-    fl_sub([rel(A, C)-none], Sub, Ctx, D, S2, S, I-J).
-fl_rule(conn(A, B), _, [PB, P1, P2, P3], _, Ctx, D, S0, S, [K, I1-J1, I2-J2, I3-J3]) :- !,
-    fl_proof(PB, Ctx, D, S0, S1, K),
+    fl_sub([rel(A, C)-none], Ms, [], Sub, D, S2, S, I-J).
+fl_rule(conn(A, B), _, [PB, P1, P2, P3], Ms, D, S0, S, [K, I1-J1, I2-J2, I3-J3]) :- !,
+    fl_proof(PB, D, S0, S1, K),
     concl(PB, lf(A, BF)),
-    fl_sub([lf(B, BF)-none], P1, Ctx, D, S1, S2, I1-J1),
-    fl_sub([rel(A, B)-none], P2, Ctx, D, S2, S3, I2-J2),
-    fl_sub([rel(B, A)-none], P3, Ctx, D, S3, S, I3-J3).
+    fl_sub([lf(B, BF)-none], Ms, [], P1, D, S1, S2, I1-J1),
+    fl_sub([rel(A, B)-none], Ms, [], P2, D, S2, S3, I2-J2),
+    fl_sub([rel(B, A)-none], Ms, [], P3, D, S3, S, I3-J3).
 % rules without discharge
-fl_rule(_, _, Ps, _, Ctx, D, S0, S, Refs) :-
-    fl_prems(Ps, Ctx, D, S0, S, Refs).
+fl_rule(_, _, Ps, _, D, S0, S, Refs) :-
+    fl_prems(Ps, D, S0, S, Refs).
 
-fl_prems([], _, _, S, S, []).
-fl_prems([P|Ps], Ctx, D, S0, S, [L|Ls]) :-
-    fl_proof(P, Ctx, D, S0, S1, L),
-    fl_prems(Ps, Ctx, D, S1, S, Ls).
+fl_prems([], _, S, S, []).
+fl_prems([P|Ps], D, S0, S, [L|Ls]) :-
+    fl_proof(P, D, S0, S1, L),
+    fl_prems(Ps, D, S1, S, Ls).
 
-% open a subproof with hypotheses Hs (Item-Flag), derive Sub inside it
-fl_sub(Hs, Sub, Ctx, D, S0, S, I-J) :-
+% Open a subproof with hypotheses Hs (Item-Flag) discharged by marks Ms
+% (eigenlabels Eig). Every part of Sub that depends neither on these
+% hypotheses nor on any assumption opened inside Sub, and does not mention
+% an eigenlabel of Sub, is derived first, at the outer level.
+fl_sub(Hs, Ms, Eig, Sub, D, S0, S, I-J) :-
+    hoist_cands(Sub, Ms, Eig, Cs),
+    fl_prems(Cs, D, S0, S1, _),
+    S1 = s(_, _, Ctx1),
     D1 is D + 1,
     length(Hs, NH), numlist_roles(NH, Roles),
-    fl_hyps(Hs, Roles, D1, S0, S1, Ctx, Ctx1, Ns),
+    fl_hyps(Hs, Roles, D1, S1, S2, Ns),
     Ns = [I|_],
-    fl_proof(Sub, Ctx1, D1, S1, S2, K),
-    (   K >= I -> J = K, S = S2
-    ;   concl(Sub, C), fl_emit(D1, plain, C, none, j(reit, [K]), S2, S, J)
-    ).
+    fl_proof(Sub, D1, S2, S3, K),
+    (   K >= I -> J = K, S4 = S3
+    ;   concl(Sub, C), fl_emit(D1, plain, C, none, j(reit, [K]), S3, S4, J)
+    ),
+    S4 = s(Nx, Rev, _), S = s(Nx, Rev, Ctx1).
 
-fl_hyps([], [], _, S, S, Ctx, Ctx, []).
-fl_hyps([H-F|Hs], [R|Rs], D, S0, S, Ctx0, Ctx, [N|Ns]) :-
+fl_hyps([], [], _, S, S, []).
+fl_hyps([H-F|Hs], [R|Rs], D, S0, S, [N|Ns]) :-
     fl_emit(D, R, H, F, as, S0, S1, N),
-    fl_hyps(Hs, Rs, D, S1, S, [av(H, N)|Ctx0], Ctx, Ns).
+    fl_add(H, N, S1, S2),
+    fl_hyps(Hs, Rs, D, S2, S, Ns).
+
+hoist_cands(rule(R, C, Ps, Ms2), Ms, Ls, Cs) :- !,
+    (   open_marks(rule(R, C, Ps, Ms2), O),
+        \+ ( member(M, O), memberchk(M, Ms) ),
+        node_labels(rule(R, C, Ps, Ms2), NL),
+        \+ ( member(X, NL), memberchk(X, Ls) )
+    ->  Cs = [rule(R, C, Ps, Ms2)]
+    ;   ( eig_label(R, E) -> Ls1 = [E|Ls] ; Ls1 = Ls ),
+        append(Ms2, Ms, Ms1),
+        foldl([P, A0, A]>>( hoist_cands(P, Ms1, Ls1, C1), append(A0, C1, A) ), Ps, [], Cs)
+    ).
+hoist_cands(_, _, _, []).
+
+eig_label(pE(X), X).
+eig_label(fE(X), X).
+eig_label(gI(X), X).
+eig_label(hI(X), X).
+
+open_marks(asm(_, M), [M]) :- !.
+open_marks(rule(_, _, Ps, Ms), O) :- !,
+    foldl([P, A0, A]>>( open_marks(P, O1), append(A0, O1, A) ), Ps, [], O0),
+    exclude([M]>>memberchk(M, Ms), O0, O).
+open_marks(_, []).
+
+node_labels(P, Ls) :-
+    findall(L, ( sub_term(T, P), ( T = lf(L, _) ; T = rel(L, _) ; T = rel(_, L) ) ), Ls0),
+    sort(Ls0, Ls).
 
 % ---- justifications ------------------------------------------------------
 
@@ -1603,46 +1657,70 @@ sub_lemma(rule(_, _, Ps, _), Nm, C, P) :- member(Q, Ps), sub_lemma(Q, Nm, C, P).
 % =========================================================================
 % nkt_html(+File, +Entries): Entries = [entry(Title, Sequent, Opts)]
 
-nkt_html(File, Entries) :-
+nkt_html(File, Entries) :- nkt_html(File, Entries, []).
+
+% nkt_html(+File, +Entries, +PageOpts)
+%   Entries:  entry(Title, Sequent, Opts) or entry(Title, Sequent, Opts, NoteHtml)
+%   PageOpts: title(T), h1(H), intro(Html), footer(Html), open(true),
+%             sources(true)  (show the LaTeX sources)
+nkt_html(File, Entries, PO) :-
     setup_call_cleanup(open(File, write, S, [encoding(utf8)]),
-                       html_page(S, Entries), close(S)).
+                       html_page(S, Entries, PO), close(S)).
 
 html_escape(S0, S) :-
-    split_string(S0, "", "", [S1]),
+    format(atom(S1), '~w', [S0]),
     atomic_list_concat(P1, '&', S1), atomic_list_concat(P1, '&amp;', S2),
     atomic_list_concat(P2, '<', S2), atomic_list_concat(P2, '&lt;', S3),
     atomic_list_concat(P3, '>', S3), atomic_list_concat(P3, '&gt;', S).
 
-html_page(S, Entries) :-
+html_css('body{font-family:Georgia,"Times New Roman",serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.5;color:#1d1d1b;background:#fff}h1{font-size:1.6em;margin-bottom:.2em}h2{margin-top:2.2em;font-size:1.2em}a{color:#7a2b14}.seq{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.92em}.sys{color:#666}.note{font-style:italic;color:#444}a.tinker{font-style:normal;white-space:nowrap;margin-left:.4em}a.tinker::before{content:"▸ "}.proof{padding:.5em 0;max-width:100%}.proof mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;padding:.3em 0;margin:0!important}.proof mjx-container[display="true"]>mjx-math{margin:0 auto}.verdict{font-weight:bold}summary{cursor:pointer;color:#7a2b14;margin:.6em 0}.fitch{font-size:.95em;margin:.6em 0 1em;overflow-x:auto}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.88em}footer{margin-top:3em;border-top:1px solid #ddd;padding-top:.8em;font-size:.9em;color:#555}ul.toc li{margin:.3em 0}').
+
+html_head(S, Title) :-
     format(S, '<!doctype html>~n<html lang="en"><head><meta charset="utf-8">~n', []),
     format(S, '<meta name="viewport" content="width=device-width, initial-scale=1">~n', []),
-    format(S, '<title>N(Kt) proofs</title>~n', []),
+    format(S, '<title>~w</title>~n', [Title]),
     format(S, '<script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>~n', []),
     format(S, '<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>~n', []),
-    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}.fitch{font-size:.95em;margin:.6em 0 1em}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:\"DejaVu Sans Mono\",Menlo,Consolas,monospace}</style>~n', []),
-    format(S, '</head><body>~n<h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>~n', []),
-    forall(member(E, Entries), html_entry(S, E)),
+    html_css(CSS),
+    format(S, '<style>~w</style>~n</head><body>~n', [CSS]).
+
+html_page(S, Entries, PO) :-
+    option(title(T), PO, 'N(Kt) proofs'),
+    option(h1(H1), PO, 'Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)'),
+    html_head(S, T),
+    format(S, '<h1>~w</h1>~n', [H1]),
+    (   option(intro(I), PO) -> format(S, '~w~n', [I]) ; true ),
+    forall(member(E, Entries), html_entry(S, E, PO)),
+    (   option(footer(F), PO) -> format(S, '<footer>~w</footer>~n', [F]) ; true ),
     format(S, '</body></html>~n', []).
 
-html_entry(S, entry(Title, Seq, Opts0)) :-
+html_entry(S, entry(Title, Seq, Opts), PO) :- !,
+    html_entry(S, entry(Title, Seq, Opts, ''), PO).
+html_entry(S, entry(Title, Seq, Opts0, Note), PO) :-
     normalize_opts(Opts0, Opts, Frame),
     nkt_parse(Seq, Prems, Concl),
     option(max_worlds(MaxW), Opts, 7),
-    (   memberchk(tl, Opts) -> TL = ' + ∧I_TL' ; TL = '' ),
-    frame_name(Frame, FN),
-    format(S, '<h2>~w</h2>~n<p class="seq">~w &nbsp; [~w~w]</p>~n',
-           [Title, Seq, FN, TL]),
+    (   memberchk(tl, Opts) -> TL = ' + ∧I<sub>TL</sub>' ; TL = '' ),
+    frame_name(Frame, FN0), html_escape(FN0, FN),
+    html_escape(Seq, SeqE),
+    (   option(open(true), PO) -> Open = ' open' ; Open = '' ),
+    format(S, '<h2>~w</h2>~n<p><span class="seq">~w</span> &nbsp; <span class="sys">[~w~w]</span></p>~n',
+           [Title, SeqE, FN, TL]),
+    (   Note \== '' -> format(S, '<p class="note">~w</p>~n', [Note]) ; true ),
     nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
-    with_output_to(string(CMS), report_cm(CM, Frame)),
+    with_output_to(string(CMS), report_cm(CM, Frame)), html_escape(CMS, CMSE),
     nkt_tree(Prems, Concl, Frame, MaxW, Tree),
-    with_output_to(string(TS), nkt_tree_text(Tree)),
-    html_escape(TS, TSE),
-    format(S, '<details><summary>Countermodel tree</summary><pre>~w</pre></details>~n', [TSE]),
-    format(S, '<pre>~w</pre>~n', [CMS]),
+    with_output_to(string(TS), nkt_tree_text(Tree)), html_escape(TS, TSE),
+    format(S, '<details~w><summary>Countermodel tree</summary><pre>~w</pre></details>~n', [Open, TSE]),
+    format(S, '<pre>~w</pre>~n', [CMSE]),
     (   ( CM \= countermodel(_) ; memberchk(tl, Opts) ),
         nkt_prove(Prems, Concl, Opts, P),
         nkt_check(P, Prems, Opts)
-    ->  forall(sub_lemma(P, Nm, C, PL),
+    ->  (   CM = countermodel(_)
+        ->  format(S, '<p class="verdict">Derivable with ∧I<sub>TL</sub>, although the countermodel above shows that the premises do not entail the conclusion: ∧I<sub>TL</sub> does not preserve truth.</p>~n', [])
+        ;   format(S, '<p class="verdict">Derivation found and checked:</p>~n', [])
+        ),
+        forall(sub_lemma(P, Nm, C, PL),
                ( fmt_item(latex, C, CL), lemma_tex(Nm, NT),
                  format(S, '<p>$~w$ : derivation of $~w$</p>~n', [NT, CL]),
                  nkt_latex_string(PL, LS),
@@ -1650,6 +1728,17 @@ html_entry(S, entry(Title, Seq, Opts0)) :-
         nkt_latex_string(P, PS),
         format(S, '<div class="proof">~n~w</div>~n', [PS]),
         nkt_fitch_html_string(Prems, P, FS),
-        format(S, '<details><summary>Fitch style</summary>~n~w</details>~n', [FS])
-    ;   true
+        format(S, '<details~w><summary>Fitch style</summary>~n~w</details>~n', [Open, FS]),
+        (   option(sources(true), PO)
+        ->  findall(L, ( sub_lemma(P, _, _, PL2), nkt_latex_string(PL2, L) ), Ls),
+            atomic_list_concat(Ls, '\n', LemTex),
+            nkt_fitch_latex_string(Prems, P, FT),
+            atomic_list_concat([LemTex, PS, '\n% fitch.sty (J. W. Klüwer)\n', FT], Src),
+            html_escape(Src, SrcE),
+            format(S, '<details><summary>LaTeX sources (bussproofs, fitch)</summary><pre>~w</pre></details>~n', [SrcE])
+        ;   true
+        )
+    ;   CM = countermodel(_)
+    ->  format(S, '<p class="verdict">Not derivable: by soundness, the countermodel shows that no derivation exists in ~w.</p>~n', [FN])
+    ;   format(S, '<p class="verdict">No derivation found within the bounds.</p>~n', [])
     ).

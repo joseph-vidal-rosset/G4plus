@@ -55,18 +55,65 @@ In the countermodel tree, =T b : φ= says that φ is true at b and
 comes from. A branch closes (×) on =T b : φ= and =F b : φ=, on =T b : ⊥=,
 or (in Kl) on =b < b=; an open branch (○) yields the countermodel.
 
+* With G4+ and SWI-Tinker
+
+=nkt= is a module whose exported predicates all begin with =nkt=, so it
+can be loaded beside G4+ in the same Prolog. =prover_loader.pl= (loaded
+by SWI-Tinker) does so with
+
+#+begin_src prolog
+:- ['nkt/nkt.pl'].
+#+end_src
+
+G4+ and nanoCoP declare global operators (=op(400, xfx, =)=,
+=op(500, xfy, :)=, =op(500, fy, !)=, ...). =nkt.pl= therefore declares
+the standard operators locally, so that it is read correctly whatever
+was loaded before it; =make test= checks this (=tests/host_ops.pl=).
+Loading =nkt= does not change the output of the G4+ test suite (checked
+byte for byte).
+
+In SWI-Tinker, ASCII input is often easier to type:
+
+#+begin_src prolog
+?- nkt("x : ~P(Q & FQ) |- x : ~(PQ & FQ)", [trans]).
+#+end_src
+
+=make site= adds to each page a link that opens SWI-Tinker and runs the
+query (the query is compressed with LZ-String in the URL hash, as read
+by =g4mic-share.js=; =site/lzstring.pl= is a Prolog port checked against
+the JavaScript library). =TINKER_URL== (empty) disables these links.
+
 * Tests
 
 #+begin_src sh
 make test     # plunit tests
 make golden   # regenerate tests/golden/ after a deliberate change
 make demo     # rebuild demo/appendix-demo.html
+make site     # static pages for the blog, in site/out/
 #+end_src
+
+* Pages for the blog
+
+=make site= writes one page per derivation or countermodel of the
+appendix, and an =index.html=, into =site/out/= (not under version
+control). Links between pages are relative: the folder can be copied
+anywhere on the server. The link back to the article is set with
+
+#+begin_src sh
+make site ARTICLE_URL=https://vidal-rosset.net/...
+#+end_src
+
+Each page gives the countermodel tree, the verdict, the derivation as a
+tree (MathJax) and in Fitch style, its LaTeX source (bussproofs and
+fitch.sty), and the version of =nkt= with a link to its source at the
+corresponding tag. The list of pages is in =site/site.pl=.
 
 - =tests/test_appendix.pl= — the derivations and countermodels of the
   appendix of "How Russell Had Already Refuted McTaggart" (JHAP, 2026)
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_checker.pl= — faulty proofs that must be rejected
+- =tests/test_fitch.pl= — every reference of a Fitch proof points to a
+  visible line or to a closed subproof
 - =tests/test_golden.pl= — the bussproofs code of the published proofs
   the Fitch proofs and the text of two countermodel trees must not
   change silently
@@ -81,6 +128,11 @@ make demo     # rebuild demo/appendix-demo.html
 
 * Changelog
 
+- 0.5.0 (2026-10-14) — Fitch lines derived at the outermost possible
+  level and reused; =make site= (static pages for the blog, with links
+  to SWI-Tinker); check of the references of Fitch proofs
+  (=tests/test_fitch.pl=); standard operators declared locally, so that
+  nkt can be loaded after G4+ (=tests/host_ops.pl=).
 - 0.4.1 (2026-10-14) — tense operators in bold in LaTeX, MathJax and
   HTML output (=\mathbf{P}=, =\mathbf{F}=, =\mathbf{H}=, =\mathbf{G}=).
 - 0.4.0 (2026-10-14) — Fitch-style output (text, LaTeX with Klüwer's
