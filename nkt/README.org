@@ -15,8 +15,10 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 4. output as a text tree and as bussproofs code (LaTeX and MathJax 3),
    and in Fitch style: text, LaTeX for =fitch.sty= by Johan W. Klüwer
    (the package used by G4+), and HTML for the web page. Eigenlabels of
-   GI, HI, PE, FE are flagged in a box (=\fw{c}=), as new variables are
-   in first-order logic.
+   GI, HI, PE, FE are flagged in a box (=\boxed{c}=, which needs only
+   amsmath, loaded by fitch.sty, and which MathJax knows), as new
+   variables are in first-order logic. Only =\fa=, =\fh= and =\fj= are
+   used, so that SWI-Tinker's Fitch renderer reads the proofs.
 
 * Language and rules
 
@@ -42,9 +44,16 @@ atom cannot begin with an uppercase P, F, H or G.
        [trans, tl, lemma("b : ¬(PQ ∧ FQ)")]).
 #+end_src
 
+Output. By default (=output(latex)=), as G4+: the countermodel tree
+and the verdict in plain ASCII, then the proofs as raw LaTeX under the
+headers =--- Natural Deduction (tree style) ---= (bussproofs) and
+=--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
+renders with Ctrl-M. =output(text)= prints Unicode trees and Fitch
+proofs for the terminal instead.
+
 Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
 =lemma(S)=, =max_depth(N)= (30), =max_worlds(N)= (7), =latex(false)=,
-=tree(false)=, =fitch(false)=, =trans_place(use)=.
+=output(text)=, =tree(false)=, =fitch(false)=, =trans_place(use)=.
 
 By default every application of trans< is moved down the proof as far as
 its relational premises remain available, which is the placement of the
@@ -136,6 +145,10 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.7.0 (2026-10-14) — output as G4+ by default: ASCII text and raw
+  LaTeX under G4+'s section headers (SWI-Tinker, Ctrl-M); Fitch LaTeX
+  restricted to =\fa=, =\fh=, =\fj= and =\boxed=; =output(text)= for
+  the former Unicode display; =nkt/2= deterministic.
 - 0.6.0 (2026-10-14) — conn< as identification of two points (formulas
   transported in both directions, goal transported); ⊥E without
   discharge when ¬A is already a hypothesis (a gap in completeness);

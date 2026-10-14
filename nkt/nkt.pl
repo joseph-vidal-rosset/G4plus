@@ -44,6 +44,8 @@
 %   max_depth(N) proof-search depth bound (default 30)
 %   max_worlds(N) countermodel size bound (default 7)
 %   latex(false) do not print bussproofs code
+%   output(text) Unicode trees and Fitch proofs (default output(latex):
+%                ASCII text and raw LaTeX, as G4+, for SWI-Tinker's Ctrl-M)
 %   tree(false)  do not print the countermodel tree
 %   fitch(false) do not print the Fitch-style proof (fitch.sty, J. W. Klüwer)
 %   trans_place(use)  keep trans< where it is used (default: as low as
@@ -58,7 +60,7 @@
                  nkt_countermodel/5,
                  nkt_prove/4,
                  nkt_check/3,
-                 nkt_tree/5, nkt_tree_text/1,
+                 nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1,
                  nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
                  nkt_fitch_latex_string/3, nkt_fitch_html_string/3,
                  nkt_text/1, nkt_latex/1, nkt_latex_string/2,
@@ -88,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.6.0').
+nkt_version('0.7.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -224,6 +226,10 @@ sym(text, neg, '¬').
 sym(text, and, ' ∧ ').
 sym(text, imp, ' → ').
 sym(text, bot, '⊥').
+sym(ascii, neg, '~').
+sym(ascii, and, ' & ').
+sym(ascii, imp, ' -> ').
+sym(ascii, bot, '#').
 sym(latex, neg, '\\neg ').
 sym(latex, and, ' \\land ').
 sym(latex, imp, ' \\to ').
@@ -1124,7 +1130,7 @@ infc(5, 'QuinaryInfC').
 % =========================================================================
 % A proof tree is linearized into numbered lines. Subproofs are opened
 % for the rules that discharge assumptions: →I, ⊥E (with discharge),
-% GI, HI (hypothesis b < c, eigenlabel c flagged \fw{c}), PE, FE (two
+% GI, HI (hypothesis b < c, eigenlabel c flagged \boxed{c}), PE, FE (two
 % hypotheses c : A and c < b / b < c, c flagged), trans< and conn<.
 % A formula already available in scope is not derived again.
 %
@@ -1308,7 +1314,7 @@ nkt_fitch_latex_string(Prems, Proof, S) :-
 fitch_latex_line(fl(_, D, Role, Item, Flag, Just)) :-
     fitch_prefix(D, Role, Pre),
     fmt_item(latex, Item, IS),
-    (   Flag == none -> FS = '' ; latex_escape(Flag, FE), format(atom(FS), '\\fw{~w}\\, ', [FE]) ),
+    (   Flag == none -> FS = '' ; latex_escape(Flag, FE), format(atom(FS), '\\boxed{~w}\\, ', [FE]) ),
     fitch_just(latex, Just, JS),
     format('~w~w~w & ~w\\\\~n', [Pre, FS, IS, JS]).
 
@@ -1319,7 +1325,7 @@ fitch_prefix(D, Role, Pre) :-
 
 role_cmd(plain, '').
 role_cmd(hyp, '\\fh ').
-role_cmd(hyp_first, '\\fb ').
+role_cmd(hyp_first, '\\fa ').
 role_cmd(hyp_mid, '\\fa ').
 role_cmd(hyp_last, '\\fj ').
 
@@ -1519,7 +1525,29 @@ tr_det1(tt(L, g(A)), Rel, tt(Y, A), j('TG', [tt(L, g(A)), r(L, Y)])) :- member(L
 % ---- rendering ------------------------------------------------------------
 % Lines are numbered in pre-order; references are resolved along the path.
 
+% nkt_tree_text(+Tree): Unicode; nkt_tree_ascii(+Tree): plain ASCII
+nkt_tree_ascii(Tree) :-
+    setup_call_cleanup(nb_setval(nkt_tmode, ascii), nkt_tree_text_(Tree),
+                       nb_setval(nkt_tmode, text)).
 nkt_tree_text(Tree) :-
+    nb_setval(nkt_tmode, text), nkt_tree_text_(Tree).
+
+tmode(M) :- ( nb_current(nkt_tmode, M0), M0 == ascii -> M = ascii ; M = text ).
+
+tsym(text, open, '○  open branch: countermodel').
+tsym(text, cut, '…  size bound reached').
+tsym(text, closed, '×  closed').
+tsym(text, last, '└─ ').
+tsym(text, mid, '├─ ').
+tsym(text, bar, '│  ').
+tsym(ascii, open, 'o  open branch: countermodel').
+tsym(ascii, cut, '...  size bound reached').
+tsym(ascii, closed, 'x  closed').
+tsym(ascii, last, '`-- ').
+tsym(ascii, mid, '|-- ').
+tsym(ascii, bar, '|   ').
+
+nkt_tree_text_(Tree) :-
     flag(nkt_tline, _, 1),
     tree_lines(Tree, '', '', [], Out),
     forall(member(L, Out), (write('    '), write(L), nl)).
@@ -1549,14 +1577,15 @@ subst_item(Y, X, tt(L, F), tt(L1, F)) :- subst_l(Y, X, L, L1).
 subst_item(Y, X, ff(L, F), ff(L1, F)) :- subst_l(Y, X, L, L1).
 subst_item(Y, X, r(A, B), r(A1, B1)) :- subst_l(Y, X, A, A1), subst_l(Y, X, B, B1).
 
-tail_out(open, P1, _, _, [S]) :- atom_concat(P1, '○  open branch: countermodel', S).
-tail_out(cut, P1, _, _, [S]) :- atom_concat(P1, '…  size bound reached', S).
+tail_out(open, P1, _, _, [S]) :- tmode(Md), tsym(Md, open, T), atom_concat(P1, T, S).
+tail_out(cut, P1, _, _, [S]) :- tmode(Md), tsym(Md, cut, T), atom_concat(P1, T, S).
 tail_out(closed(J), P1, _, M, [S]) :-
     J = j(R, Is),
     findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
     atomic_list_concat(Ns, ', ', NS),
-    (   R == '×' -> format(atom(S), '~w×  closed: ~w', [P1, NS])
-    ;   format(atom(S), '~w×  closed: ~w (~w)', [P1, NS, R])
+    tmode(Md), tsym(Md, closed, CT),
+    (   R == '×' -> format(atom(S), '~w~w: ~w', [P1, CT, NS])
+    ;   format(atom(S), '~w~w: ~w (~w)', [P1, CT, NS, R])
     ).
 tail_out(split1(T), P1, P, M, Out) :- tree_lines(T, P1, P, M, Out).
 tail_out(split(Ts), P1, P, M, Out) :-
@@ -1564,17 +1593,20 @@ tail_out(split(Ts), P1, P, M, Out) :-
 
 tail_split([T], P1, P, M, First, Out) :- !,
     ( First == true -> Q1 = P1 ; Q1 = P ),
-    atom_concat(Q1, '└─ ', A1), atom_concat(P, '   ', A),
+    tmode(Md), tsym(Md, last, Last),
+    atom_length(Last, LL), length(Sp, LL), maplist(=(' '), Sp), atomic_list_concat(Sp, Blank),
+    atom_concat(Q1, Last, A1), atom_concat(P, Blank, A),
     tree_lines(T, A1, A, M, Out).
 tail_split([T|Ts], P1, P, M, First, Out) :-
     ( First == true -> Q1 = P1 ; Q1 = P ),
-    atom_concat(Q1, '├─ ', A1), atom_concat(P, '│  ', A),
+    tmode(Md), tsym(Md, mid, Mid), tsym(Md, bar, Bar),
+    atom_concat(Q1, Mid, A1), atom_concat(P, Bar, A),
     tree_lines(T, A1, A, M, O1),
     tail_split(Ts, P1, P, M, false, O2),
     append(O1, O2, Out).
 
-item_text(tt(L, F), S) :- fmt_item(text, lf(L, F), FS), atom_concat('T  ', FS, S).
-item_text(ff(L, F), S) :- fmt_item(text, lf(L, F), FS), atom_concat('F  ', FS, S).
+item_text(tt(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), FS), atom_concat('T  ', FS, S).
+item_text(ff(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), FS), atom_concat('F  ', FS, S).
 item_text(r(A, B), S) :- format(atom(S), '   ~w < ~w', [A, B]).
 item_text(eq(Y, X), S) :- format(atom(S), '   ~w = ~w', [Y, X]).
 
@@ -1584,11 +1616,18 @@ just_text(J, M, T) :- just_refs(J, M, T).
 
 just_refs(j(R, Is, Note), M, T) :- !,
     just_refs(j(R, Is), M, T0), format(atom(T), '~w (~w)', [T0, Note]).
-just_refs(j(R, Is), M, T) :-
+just_refs(j(R0, Is), M, T) :-
+    tmode(Md), ( Md == ascii -> asciify(R0, R) ; R = R0 ),
     findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
     (   Ns == [] -> T = R
     ;   atomic_list_concat(Ns, ', ', NS), format(atom(T), '~w ~w', [R, NS])
     ).
+
+asciify(A, B) :-
+    atom_chars(A, Cs),
+    foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '->', A1)
+                       ; C == '∧' -> atom_concat(A0, '&', A1)
+                       ; atom_concat(A0, C, A1) ), Cs, '', B).
 
 map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 
@@ -1603,40 +1642,38 @@ nkt(S, Opts) :- nkt(S, Opts, _), !.
 
 % nkt(+Sequent, +Opts, -Result)
 %   Result = result(Countermodel, Proof)
+%   output(latex) (default): as G4+ -- plain ASCII text, and the proofs
+%   as raw LaTeX under the section headers that SWI-Tinker renders with
+%   Ctrl-M; output(text): Unicode trees and Fitch proofs in the terminal.
 nkt(S, Opts0, result(CM, Proof)) :-
     normalize_opts(Opts0, Opts, Frame),
+    option(output(Out), Opts, latex),
     nkt_parse(S, Prems, Concl),
     option(max_worlds(MaxW), Opts, 7),
-    ( memberchk(tl, Opts) -> TLs = ' + ∧I_TL' ; TLs = '' ),
+    (   memberchk(tl, Opts) -> ( Out == text -> TLs = ' + ∧I_TL' ; TLs = ' + &I_TL' ) ; TLs = '' ),
     format('~n=== ~w~n', [S]),
     frame_name(Frame, FN), format('    system: ~w~w~n', [FN, TLs]),
     nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
     (   option(tree(false), Opts) -> true
     ;   nkt_tree(Prems, Concl, Frame, MaxW, Tree),
-        format('    Countermodel tree:~n'), nkt_tree_text(Tree), nl
+        format('    Countermodel tree:~n'),
+        ( Out == text -> nkt_tree_text(Tree) ; nkt_tree_ascii(Tree) ), nl
     ),
-    report_cm(CM, Frame),
+    report_cm(CM, Frame, Out),
     (   CM = countermodel(_), \+ memberchk(tl, Opts)
     ->  frame_name(Frame, FN2),
         format('    => not derivable in ~w (soundness).~n', [FN2]),
         Proof = none
     ;   (   CM = countermodel(_)
-        ->  format('    ∧I_TL is enabled: searching for a derivation anyway.~n')
+        ->  ( Out == text -> TLn = '∧I_TL' ; TLn = '&I_TL' ),
+            format('    ~w is enabled: searching for a derivation anyway.~n', [TLn])
         ;   true
         ),
         (   nkt_prove(Prems, Concl, Opts, P)
         ->  (   nkt_check(P, Prems, Opts)
             ->  format('    Proof found and checked.~n~n'),
-                print_lemmas(P, Opts),
-                nkt_text(P), nl,
-                (   option(fitch(false), Opts) -> true
-                ;   format('    Fitch style:~n~n'), nkt_fitch_text(Prems, P), nl
-                ),
-                (   option(latex(false), Opts) -> true
-                ;   nkt_latex(P), nl,
-                    (   option(fitch(false), Opts) -> true
-                    ;   nkt_fitch_latex(Prems, P), nl
-                    )
+                (   Out == text -> print_text_output(Prems, P, Opts)
+                ;   print_latex_output(Prems, P, Opts)
                 ),
                 Proof = P
             ;   format('    Proof found but REJECTED by the checker.~n'),
@@ -1644,6 +1681,35 @@ nkt(S, Opts0, result(CM, Proof)) :-
             )
         ;   format('    No proof found within the depth bound.~n'),
             Proof = none
+        )
+    ).
+
+% as in G4+: section headers, then raw LaTeX
+print_latex_output(Prems, P, Opts) :-
+    format('--- Natural Deduction (tree style) ---~n~n'),
+    forall(sub_lemma(P, Nm, C, PL),
+           ( lemma_ascii(Nm, NA), fmt_item(ascii, C, CS),
+             format('Lemma ~w : ~w~n~n', [NA, CS]),
+             nkt_latex(PL), nl )),
+    nkt_latex(P), nl,
+    (   option(fitch(false), Opts) -> true
+    ;   format('--- Natural Deduction (flag style) ---~n~n'),
+        nkt_fitch_latex(Prems, P), nl
+    ),
+    format('Q.E.D.~n').
+
+lemma_ascii(Nm, A) :- sub_atom(Nm, 1, _, 0, L), format(atom(A), 'Delta_~w', [L]).
+
+print_text_output(Prems, P, Opts) :-
+    print_lemmas(P, Opts),
+    nkt_text(P), nl,
+    (   option(fitch(false), Opts) -> true
+    ;   format('    Fitch style:~n~n'), nkt_fitch_text(Prems, P), nl
+    ),
+    (   option(latex(false), Opts) -> true
+    ;   nkt_latex(P), nl,
+        (   option(fitch(false), Opts) -> true
+        ;   nkt_fitch_latex(Prems, P), nl
         )
     ).
 
@@ -1667,17 +1733,22 @@ frame_class(kt, 'every frame').
 frame_class(trans, 'every transitive frame').
 frame_class(kl, 'every strict linear order').
 
-report_cm(countermodel(M), Frame) :- !,
+report_cm(CM, Frame) :- report_cm(CM, Frame, text).
+
+report_cm(countermodel(M), Frame, Out) :- !,
     frame_desc(Frame, FD),
     format('    Countermodel (~w):~n', [FD]),
-    print_model(M).
-report_cm(closed, Frame) :- !,
+    print_model(M, Out).
+report_cm(closed, Frame, _) :- !,
     frame_class(Frame, FC),
     format('    The countermodel tree closes: valid in ~w.~n', [FC]).
-report_cm(unknown, _) :-
+report_cm(unknown, _, _) :-
     format('    No countermodel within the size bound.~n').
 
-print_model(model(Ws, R, V, Lam)) :-
+print_model(M) :- print_model(M, text).
+
+print_model(model(Ws, R, V, Lam), Out) :-
+    ( Out == text -> Arrow = '↦' ; Arrow = '->' ),
     atomic_list_concat(Ws, ', ', WS),
     format('      W = {~w}~n', [WS]),
     findall(S, (member(A-B, R), format(atom(S), '~w < ~w', [A, B])), Rs),
@@ -1685,7 +1756,7 @@ print_model(model(Ws, R, V, Lam)) :-
     format('      < = {~w}~n', [RS]),
     forall(member(Q-Qs, V),
            ( atomic_list_concat(Qs, ', ', QS), format('      V(~w) = {~w}~n', [Q, QS]) )),
-    findall(S, (member(L-W, Lam), L \== W, format(atom(S), '~w ↦ ~w', [L, W])), Ids),
+    findall(S, (member(L-W, Lam), L \== W, format(atom(S), '~w ~w ~w', [L, Arrow, W])), Ids),
     (   Ids == [] -> true
     ;   atomic_list_concat(Ids, ', ', IS), format('      labels identified: ~w~n', [IS])
     ).
