@@ -145,6 +145,8 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.7.1 (2026-10-14) — rule labels PI, FI, PE, FE, GI, GE, HI, HE with
+  the tense operator in bold, as in the formulas (tree and Fitch).
 - 0.7.0 (2026-10-14) — output as G4+ by default: ASCII text and raw
   LaTeX under G4+'s section headers (SWI-Tinker, Ctrl-M); Fitch LaTeX
   restricted to =\fa=, =\fh=, =\fj= and =\boxed=; =output(text)= for

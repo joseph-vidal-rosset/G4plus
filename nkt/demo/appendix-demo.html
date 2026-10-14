@@ -47,20 +47,20 @@
 \AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
-\RightLabel{$\scriptstyle \mathrm{FI}$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{I}$}
 \BinaryInfC{$s : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
 \BinaryInfC{$s : Q \land \mathbf{F}Q$}
 \AxiomC{$[s < x]^{2}$}
-\RightLabel{$\scriptstyle \mathrm{PI}$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{I}$}
 \BinaryInfC{$x : \mathbf{P}(Q \land \mathbf{F}Q)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
 \TrinaryInfC{$x : \bot $}
-\RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{E},\ 3$}
 \BinaryInfC{$x : \bot $}
-\RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{E},\ 2$}
 \BinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
 \UnaryInfC{$x : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
@@ -77,13 +77,13 @@
 <div class="fl"><span class="fn">7</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fh0"><span class="fw">$t$</span> $t : Q$</span><span class="fj">AS</span></div>
 <div class="fl"><span class="fn">8</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fhyp">$x < t$</span><span class="fj">AS</span></div>
 <div class="fl"><span class="fn">9</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fhyp">$s < t$</span><span class="fj">AS</span></div>
-<div class="fl"><span class="fn">10</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : \mathbf{F}Q$</span><span class="fj">FI 7,9</span></div>
+<div class="fl"><span class="fn">10</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : \mathbf{F}Q$</span><span class="fj"><b>F</b>I 7,9</span></div>
 <div class="fl"><span class="fn">11</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : Q \land \mathbf{F}Q$</span><span class="fj">∧I 5,10</span></div>
-<div class="fl"><span class="fn">12</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \mathbf{P}(Q \land \mathbf{F}Q)$</span><span class="fj">PI 11,6</span></div>
+<div class="fl"><span class="fn">12</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \mathbf{P}(Q \land \mathbf{F}Q)$</span><span class="fj"><b>P</b>I 11,6</span></div>
 <div class="fl"><span class="fn">13</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj">→E 1,12</span></div>
 <div class="fl"><span class="fn">14</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj">trans< 6,8,9-13</span></div>
-<div class="fl"><span class="fn">15</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj">FE 4,7-14</span></div>
-<div class="fl"><span class="fn">16</span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj">PE 3,5-15</span></div>
+<div class="fl"><span class="fn">15</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj"><b>F</b>E 4,7-14</span></div>
+<div class="fl"><span class="fn">16</span><span class="fb"></span><span class="fb"></span><span class="ff">$x : \bot $</span><span class="fj"><b>P</b>E 3,5-15</span></div>
 <div class="fl"><span class="fn">17</span><span class="fb"></span><span class="ff">$x : \neg (\mathbf{P}Q \land \mathbf{F}Q)$</span><span class="fj">→I 2-16</span></div>
 </div>
 </details>
@@ -143,11 +143,11 @@
 \AxiomC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$b < c$}
-\RightLabel{$\scriptstyle \mathrm{PI}$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{I}$}
 \BinaryInfC{$c : \mathbf{P}Q$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$d < b$}
-\RightLabel{$\scriptstyle \mathrm{FI}$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{I}$}
 \BinaryInfC{$d : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
 \BinaryInfC{$b : \mathbf{P}Q \land \mathbf{F}Q$}
@@ -163,8 +163,8 @@
 <div class="fl"><span class="fn">2</span><span class="fb"></span><span class="ff fh0">$d < b$</span><span class="fj">PR</span></div>
 <div class="fl"><span class="fn">3</span><span class="fb"></span><span class="ff fhyp">$b < c$</span><span class="fj">PR</span></div>
 <div class="fl"><span class="fn">4</span><span class="fb"></span><span class="fb"></span><span class="ff fhyp">$b : Q$</span><span class="fj">AS</span></div>
-<div class="fl"><span class="fn">5</span><span class="fb"></span><span class="fb"></span><span class="ff">$c : \mathbf{P}Q$</span><span class="fj">PI 4,3</span></div>
-<div class="fl"><span class="fn">6</span><span class="fb"></span><span class="fb"></span><span class="ff">$d : \mathbf{F}Q$</span><span class="fj">FI 4,2</span></div>
+<div class="fl"><span class="fn">5</span><span class="fb"></span><span class="fb"></span><span class="ff">$c : \mathbf{P}Q$</span><span class="fj"><b>P</b>I 4,3</span></div>
+<div class="fl"><span class="fn">6</span><span class="fb"></span><span class="fb"></span><span class="ff">$d : \mathbf{F}Q$</span><span class="fj"><b>F</b>I 4,2</span></div>
 <div class="fl"><span class="fn">7</span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \mathbf{P}Q \land \mathbf{F}Q$</span><span class="fj">∧I_TL 5,6</span></div>
 <div class="fl"><span class="fn">8</span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">→E 1,7</span></div>
 <div class="fl"><span class="fn">9</span><span class="fb"></span><span class="ff">$b : \neg Q$</span><span class="fj">→I 4-8</span></div>
@@ -235,20 +235,20 @@
 \AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
-\RightLabel{$\scriptstyle \mathrm{FI}$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{I}$}
 \BinaryInfC{$s : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
 \BinaryInfC{$s : Q \land \mathbf{F}Q$}
 \AxiomC{$[s < b]^{2}$}
-\RightLabel{$\scriptstyle \mathrm{PI}$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{I}$}
 \BinaryInfC{$b : \mathbf{P}(Q \land \mathbf{F}Q)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
 \TrinaryInfC{$b : \bot $}
-\RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{E},\ 3$}
 \BinaryInfC{$b : \bot $}
-\RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{E},\ 2$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
 \UnaryInfC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
@@ -261,11 +261,11 @@
 \UnaryInfC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$b < c$}
-\RightLabel{$\scriptstyle \mathrm{PI}$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{I}$}
 \BinaryInfC{$c : \mathbf{P}Q$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$d < b$}
-\RightLabel{$\scriptstyle \mathrm{FI}$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{I}$}
 \BinaryInfC{$d : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
 \BinaryInfC{$b : \mathbf{P}Q \land \mathbf{F}Q$}
@@ -289,16 +289,16 @@
 <div class="fl"><span class="fn">10</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fh0"><span class="fw">$t$</span> $t : Q$</span><span class="fj">AS</span></div>
 <div class="fl"><span class="fn">11</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fhyp">$b < t$</span><span class="fj">AS</span></div>
 <div class="fl"><span class="fn">12</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff fhyp">$s < t$</span><span class="fj">AS</span></div>
-<div class="fl"><span class="fn">13</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : \mathbf{F}Q$</span><span class="fj">FI 10,12</span></div>
+<div class="fl"><span class="fn">13</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : \mathbf{F}Q$</span><span class="fj"><b>F</b>I 10,12</span></div>
 <div class="fl"><span class="fn">14</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$s : Q \land \mathbf{F}Q$</span><span class="fj">∧I 8,13</span></div>
-<div class="fl"><span class="fn">15</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \mathbf{P}(Q \land \mathbf{F}Q)$</span><span class="fj">PI 14,9</span></div>
+<div class="fl"><span class="fn">15</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \mathbf{P}(Q \land \mathbf{F}Q)$</span><span class="fj"><b>P</b>I 14,9</span></div>
 <div class="fl"><span class="fn">16</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">→E 1,15</span></div>
 <div class="fl"><span class="fn">17</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">trans< 9,11,12-16</span></div>
-<div class="fl"><span class="fn">18</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">FE 7,10-17</span></div>
-<div class="fl"><span class="fn">19</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">PE 6,8-18</span></div>
+<div class="fl"><span class="fn">18</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj"><b>F</b>E 7,10-17</span></div>
+<div class="fl"><span class="fn">19</span><span class="fb"></span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj"><b>P</b>E 6,8-18</span></div>
 <div class="fl"><span class="fn">20</span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$</span><span class="fj">→I 5-19</span></div>
-<div class="fl"><span class="fn">21</span><span class="fb"></span><span class="fb"></span><span class="ff">$c : \mathbf{P}Q$</span><span class="fj">PI 4,3</span></div>
-<div class="fl"><span class="fn">22</span><span class="fb"></span><span class="fb"></span><span class="ff">$d : \mathbf{F}Q$</span><span class="fj">FI 4,2</span></div>
+<div class="fl"><span class="fn">21</span><span class="fb"></span><span class="fb"></span><span class="ff">$c : \mathbf{P}Q$</span><span class="fj"><b>P</b>I 4,3</span></div>
+<div class="fl"><span class="fn">22</span><span class="fb"></span><span class="fb"></span><span class="ff">$d : \mathbf{F}Q$</span><span class="fj"><b>F</b>I 4,2</span></div>
 <div class="fl"><span class="fn">23</span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \mathbf{P}Q \land \mathbf{F}Q$</span><span class="fj">∧I_TL 21,22</span></div>
 <div class="fl"><span class="fn">24</span><span class="fb"></span><span class="fb"></span><span class="ff">$b : \bot $</span><span class="fj">→E 20,23</span></div>
 <div class="fl"><span class="fn">25</span><span class="fb"></span><span class="ff">$b : \neg Q$</span><span class="fj">→I 4-24</span></div>

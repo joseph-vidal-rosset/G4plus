@@ -90,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.7.0').
+nkt_version('0.7.1').
 
 % =========================================================================
 % 1. FORMULAS
@@ -1008,15 +1008,15 @@ rule_name(latex, andI, '{\\land}\\mathrm{I}').
 rule_name(latex, andI_TL, '{\\land}\\mathrm{I}_{TL}').
 rule_name(latex, andE1, '{\\land}\\mathrm{E}_1').
 rule_name(latex, andE2, '{\\land}\\mathrm{E}_2').
-rule_name(latex, pI, '\\mathrm{PI}').
-rule_name(latex, fI, '\\mathrm{FI}').
-rule_name(latex, pE(_), '\\mathrm{PE}').
-rule_name(latex, fE(_), '\\mathrm{FE}').
+rule_name(latex, pI, '\\mathbf{P}\\mathrm{I}').
+rule_name(latex, fI, '\\mathbf{F}\\mathrm{I}').
+rule_name(latex, pE(_), '\\mathbf{P}\\mathrm{E}').
+rule_name(latex, fE(_), '\\mathbf{F}\\mathrm{E}').
 rule_name(latex, trans, '\\mathrm{trans}_<').
-rule_name(latex, gI(_), '\\mathrm{GI}').
-rule_name(latex, hI(_), '\\mathrm{HI}').
-rule_name(latex, gE, '\\mathrm{GE}').
-rule_name(latex, hE, '\\mathrm{HE}').
+rule_name(latex, gI(_), '\\mathbf{G}\\mathrm{I}').
+rule_name(latex, hI(_), '\\mathbf{H}\\mathrm{I}').
+rule_name(latex, gE, '\\mathbf{G}\\mathrm{E}').
+rule_name(latex, hE, '\\mathbf{H}\\mathrm{E}').
 rule_name(latex, conn(_, _), '\\mathrm{conn}_<').
 
 rule_label(M, R, Ms, S) :-
@@ -1283,14 +1283,22 @@ fitch_rule(text, andE2, '∧E').
 fitch_rule(text, reit, 'R').
 fitch_rule(text, trans, 'trans<').
 fitch_rule(text, conn(_, _), 'conn<').
-fitch_rule(_, pI, 'PI').
-fitch_rule(_, fI, 'FI').
-fitch_rule(_, pE(_), 'PE').
-fitch_rule(_, fE(_), 'FE').
-fitch_rule(_, gI(_), 'GI').
-fitch_rule(_, hI(_), 'HI').
-fitch_rule(_, gE, 'GE').
-fitch_rule(_, hE, 'HE').
+fitch_rule(M, R, N) :-
+    tense_rule(R, O, X), !,
+    (   M == latex -> format(atom(N), '$\\mathbf{~w}$~w', [O, X])
+    ;   M == html  -> format(atom(N), '<b>~w</b>~w', [O, X])
+    ;   atom_concat(O, X, N)
+    ).
+fitch_rule(html, R, N) :- fitch_rule(text, R, N).
+
+tense_rule(pI, 'P', 'I').
+tense_rule(fI, 'F', 'I').
+tense_rule(pE(_), 'P', 'E').
+tense_rule(fE(_), 'F', 'E').
+tense_rule(gI(_), 'G', 'I').
+tense_rule(hI(_), 'H', 'I').
+tense_rule(gE, 'G', 'E').
+tense_rule(hE, 'H', 'E').
 
 fitch_just(_, pr, 'PR') :- !.
 fitch_just(_, as, 'AS') :- !.
@@ -1351,7 +1359,7 @@ fitch_html_line(fl(N, D, Role, Item, Flag, Just)) :-
     ),
     fmt_item(latex, Item, IS),
     (   Flag == none -> FS = '' ; format(atom(FS), '<span class="fw">$~w$</span> ', [Flag]) ),
-    fitch_just(text, Just, JS),
+    fitch_just(html, Just, JS),
     (   Role == plain -> Open = '' ; Open = '<span class="fb"></span>' ),
     format('<div class="fl"><span class="fn">~w</span>~w~w<span class="~w">~w$~w$</span><span class="fj">~w</span></div>~n',
            [N, Bars, Open, Cls, FS, IS, JS]).
