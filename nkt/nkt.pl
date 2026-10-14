@@ -1599,7 +1599,7 @@ map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 nkt(S) :- nkt(S, []).
 
 :- initialization(set_stream(user_output, encoding(utf8))).
-nkt(S, Opts) :- nkt(S, Opts, _).
+nkt(S, Opts) :- nkt(S, Opts, _), !.
 
 % nkt(+Sequent, +Opts, -Result)
 %   Result = result(Countermodel, Proof)
