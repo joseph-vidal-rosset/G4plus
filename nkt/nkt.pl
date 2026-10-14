@@ -1,0 +1,1120 @@
+:- encoding(utf8).
+% =========================================================================
+% nkt.pl -- Countermodel search and proof search for Volpe's labeled
+%           natural deduction systems N(Kt) and N(Kl)
+% =========================================================================
+%
+% Reference system: M. Volpe, Labeled Natural Deduction for Temporal
+% Logics, PhD thesis, Verona, 2010, figs. 4.1-4.3.
+%
+% Language (primitive):
+%   phi ::= p | ⊥ | phi ∧ phi | phi -> phi | P phi | F phi | H phi | G phi
+% Definitions:            ¬phi    := phi -> ⊥
+%                         phi∨psi := ¬phi -> psi        (input only)
+% Labeled formulas  b : phi      Relational formulas  b < c
+%
+% Rules: ->I, ->E, ⊥E (classical, label may change), GI, GE, HI, HE
+%        (Volpe fig. 4.1), ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2,
+%        conclusion label x of PE/FE arbitrary), and optionally trans<
+%        and conn< (fig. 4.3, N(Kl)), plus, on explicit request only,
+%        McTaggart's unsound rule ∧I_TL.
+%
+% Pipeline (nkt/2):
+%   1. countermodel search by labeled trees (Copeland-style), every
+%      countermodel being checked by an independent model checker;
+%   2. if no countermodel: proof search (iterative deepening,
+%      intercalation style, eager PE/FE, classical ⊥E as last resort);
+%   3. every proof found is checked by an independent proof checker;
+%   4. output: text tree and bussproofs LaTeX (MathJax-compatible).
+%
+% Input syntax (string):
+%   "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)"
+%   "b : ¬(PQ ∧ FQ), d < b, b < c |- b : ~Q"
+%   ASCII: ~ & | -> => # |-     Unicode: ¬ ∧ ∨ → ⊥ ⊢ ≺
+%   P, F, H, G are the tense operators: PQ, FQ, P(Q ∧ FQ), GPQ, H¬Q ...
+%   (an atom therefore cannot begin with an uppercase P, F, H or G)
+%
+% Options for nkt/2:
+%   system(kt)   minimal tense logic (default)
+%   trans        add trans<  (countermodels: transitive frames)
+%   system(kl)   N(Kl) = N(Kt) + trans< + conn< (strict linear frames)
+%   tl           add McTaggart's rule ∧I_TL (unsound; countermodel
+%                search is still run and reported)
+%   lemma(S)     prove the labeled formula S first, then use it
+%   max_depth(N) proof-search depth bound (default 30)
+%   max_worlds(N) countermodel size bound (default 7)
+%   latex(false) do not print bussproofs code
+%
+% Author: Joseph Vidal-Rosset, with Claude (prototype, October 2026)
+% =========================================================================
+
+:- module(nkt, [ nkt_version/1,
+                 nkt/1, nkt/2, nkt/3,
+                 nkt_parse/3, nkt_parse_lf/2,
+                 nkt_countermodel/5,
+                 nkt_prove/4,
+                 nkt_check/3,
+                 nkt_text/1, nkt_latex/1, nkt_latex_string/2,
+                 nkt_fmt/3,
+                 nkt_html/2
+               ]).
+
+:- use_module(library(lists)).
+:- use_module(library(apply)).
+:- use_module(library(ordsets)).
+:- use_module(library(option)).
+
+nkt_version('0.2.0').
+
+% =========================================================================
+% 1. FORMULAS
+% =========================================================================
+% Internal representation: at(Name), bot, imp(A,B), p(A), f(A)
+% Labeled formula: lf(Label, Formula);  relational formula: rel(L1, L2)
+
+neg_f(A, imp(A, bot)).
+and_f(A, B, and(A, B)).
+or_f(A, B, imp(imp(A, bot), B)).
+
+is_and(and(A, B), A, B).
+
+% =========================================================================
+% 2. PARSER
+% =========================================================================
+
+nkt_parse(Text, Premises, Conclusion) :-
+    text_chars(Text, Cs),
+    tokens(Cs, Toks),
+    (   phrase(sequent(Premises, Conclusion), Toks)
+    ->  true
+    ;   throw(error(syntax_error(nkt_sequent), Text))
+    ).
+
+nkt_parse_lf(Text, Item) :-
+    text_chars(Text, Cs),
+    tokens(Cs, Toks),
+    (   phrase(item(Item), Toks)
+    ->  true
+    ;   throw(error(syntax_error(nkt_formula), Text))
+    ).
+
+text_chars(T, Cs) :-
+    (   is_list(T) -> atom_chars(A, T), atom_chars(A, Cs)
+    ;   atom_chars(T, Cs)
+    ).
+
+tokens([], []).
+tokens([C|Cs], Ts) :- char_type(C, space), !, tokens(Cs, Ts).
+tokens(['|','-'|Cs], [turn|Ts]) :- !, tokens(Cs, Ts).
+tokens(['⊢'|Cs], [turn|Ts]) :- !, tokens(Cs, Ts).
+tokens(['-','>'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
+tokens(['=','>'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
+tokens(['→'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
+tokens(['⊃'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
+tokens(['¬'|Cs], [neg|Ts]) :- !, tokens(Cs, Ts).
+tokens(['~'|Cs], [neg|Ts]) :- !, tokens(Cs, Ts).
+tokens(['∧'|Cs], [and|Ts]) :- !, tokens(Cs, Ts).
+tokens(['&'|Cs], [and|Ts]) :- !, tokens(Cs, Ts).
+tokens(['∨'|Cs], [or|Ts]) :- !, tokens(Cs, Ts).
+tokens(['|'|Cs], [or|Ts]) :- !, tokens(Cs, Ts).
+tokens(['⊥'|Cs], [bot|Ts]) :- !, tokens(Cs, Ts).
+tokens(['#'|Cs], [bot|Ts]) :- !, tokens(Cs, Ts).
+tokens(['('|Cs], [lp|Ts]) :- !, tokens(Cs, Ts).
+tokens([')'|Cs], [rp|Ts]) :- !, tokens(Cs, Ts).
+tokens([','|Cs], [comma|Ts]) :- !, tokens(Cs, Ts).
+tokens([':'|Cs], [colon|Ts]) :- !, tokens(Cs, Ts).
+tokens(['<'|Cs], [lt|Ts]) :- !, tokens(Cs, Ts).
+tokens(['≺'|Cs], [lt|Ts]) :- !, tokens(Cs, Ts).
+tokens([C|Cs], [id(A)|Ts]) :-
+    id_char(C), !,
+    id_rest(Cs, Rest, Cs1),
+    atom_chars(A, [C|Rest]),
+    tokens(Cs1, Ts).
+tokens([C|_], _) :-
+    throw(error(syntax_error(unexpected_char(C)), _)).
+
+id_char(C) :- char_type(C, alnum), !.
+id_char('_').
+id_char('\'').
+
+id_rest([C|Cs], [C|R], Cs1) :- id_char(C), !, id_rest(Cs, R, Cs1).
+id_rest(Cs, [], Cs).
+
+sequent(Ps, C) --> premises(Ps), [turn], item(C), { C = lf(_, _) }.
+sequent([], C) --> [turn], item(C), { C = lf(_, _) }.
+
+premises([P|Ps]) --> item(P), ( [comma] -> premises(Ps) ; { Ps = [] } ).
+
+item(rel(A, B)) --> [id(A), lt, id(B)], !.
+item(lf(L, F)) --> [id(L), colon], form(F).
+
+form(F) --> disj(A), ( [imp] -> form(B), { F = imp(A, B) } ; { F = A } ).
+
+disj(F) --> conj(A), disj_rest(A, F).
+disj_rest(A, F) --> [or], !, conj(B), { or_f(A, B, AB) }, disj_rest(AB, F).
+disj_rest(A, A) --> [].
+
+conj(F) --> unary(A), conj_rest(A, F).
+conj_rest(A, F) --> [and], !, unary(B), { and_f(A, B, AB) }, conj_rest(AB, F).
+conj_rest(A, A) --> [].
+
+unary(F) --> [neg], !, unary(A), { neg_f(A, F) }.
+unary(bot) --> [bot], !.
+unary(F) --> [lp], !, form(F), [rp].
+unary(F) --> [id(A)], { atom_chars(A, Cs) }, id_unary(Cs, F).
+
+id_unary(['P'], p(X)) --> !, unary(X).
+id_unary(['F'], f(X)) --> !, unary(X).
+id_unary(['G'], g(X)) --> !, unary(X).
+id_unary(['H'], h(X)) --> !, unary(X).
+id_unary(['P'|R], p(X)) --> !, id_unary(R, X).
+id_unary(['G'|R], g(X)) --> !, id_unary(R, X).
+id_unary(['H'|R], h(X)) --> !, id_unary(R, X).
+id_unary(['F'|R], f(X)) --> !, id_unary(R, X).
+id_unary(Cs, at(A)) --> { atom_chars(A, Cs) }.
+
+% =========================================================================
+% 3. PRINTING FORMULAS (text and LaTeX)
+% =========================================================================
+% Precedence: 1 = ->, 2 = ∧, 3 = unary/atomic.
+
+nkt_fmt(Mode, X, S) :- fmt_item(Mode, X, S).
+
+fmt_item(M, lf(L, F), S) :- !,
+    fmt_label(M, L, LS), fmt_f(M, F, 0, FS),
+    format(atom(S), '~w : ~w', [LS, FS]).
+fmt_item(M, rel(A, B), S) :- !,
+    fmt_label(M, A, AS), fmt_label(M, B, BS),
+    format(atom(S), '~w < ~w', [AS, BS]).
+fmt_item(M, F, S) :- fmt_f(M, F, 0, S).
+
+fmt_label(latex, L, S) :- !, latex_escape(L, S).
+fmt_label(_, L, L).
+
+latex_escape(A, S) :-
+    atom_chars(A, Cs),
+    foldl([C, Acc0, Acc]>>( C == '_' -> atom_concat(Acc0, '\\_', Acc)
+                          ; atom_concat(Acc0, C, Acc) ), Cs, '', S).
+
+sym(text, neg, '¬').
+sym(text, and, ' ∧ ').
+sym(text, imp, ' → ').
+sym(text, bot, '⊥').
+sym(latex, neg, '\\neg ').
+sym(latex, and, ' \\land ').
+sym(latex, imp, ' \\to ').
+sym(latex, bot, '\\bot ').
+
+fmt_f(M, F, Ctx, S) :-
+    is_and(F, A, B), !,
+    fmt_f(M, A, 2, SA), fmt_f(M, B, 3, SB), sym(M, and, Op),
+    atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 2, S0, S).
+fmt_f(M, imp(A, bot), _, S) :- !,
+    fmt_f(M, A, 3, SA), sym(M, neg, Op), atom_concat(Op, SA, S).
+fmt_f(M, imp(A, B), Ctx, S) :- !,
+    fmt_f(M, A, 2, SA), fmt_f(M, B, 1, SB), sym(M, imp, Op),
+    atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 1, S0, S).
+fmt_f(M, p(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('P', SA, S).
+fmt_f(M, f(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('F', SA, S).
+fmt_f(M, g(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('G', SA, S).
+fmt_f(M, h(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('H', SA, S).
+fmt_f(M, bot, _, S) :- !, sym(M, bot, S).
+fmt_f(latex, at(A), _, S) :- !, latex_escape(A, S).
+fmt_f(_, at(A), _, A).
+
+paren(Ctx, Prec, S0, S) :-
+    (   Ctx > Prec -> atomic_list_concat(['(', S0, ')'], S) ; S = S0 ).
+
+% =========================================================================
+% 4. COUNTERMODEL SEARCH: labeled trees (Copeland-style)
+% =========================================================================
+% Signed labeled formulas: tt(L,F) ("F is true at L"), ff(L,F) ("false").
+% Frames: kt (no condition), trans (transitive), kl (strict linear order).
+% A branch: st(Signed, Rel, Labels, Eqs); Eqs records label identifications
+% made by the connectedness split (b = c).
+%
+% The search is iterated on a bound K on the number of points. A new point
+% is created for an unwitnessed tt(L, P A) / tt(L, F A) when the bound
+% allows it; otherwise an existing point is reused. Every open branch is
+% turned into a model and the model is checked against the sequent.
+%
+% Result: countermodel(Model) | closed (the tree closes: valid in the
+% frame class) | unknown.
+
+nkt_countermodel(Prems, Concl, Frame, MaxW, Result) :-
+    findall(L, (member(X, [Concl|Prems]), item_label(X, L)), Ls0),
+    sort(Ls0, Labels),
+    length(Labels, N0),
+    findall(tt(L, F), member(lf(L, F), Prems), T0),
+    Concl = lf(CL, CF),
+    findall(A-B, member(rel(A, B), Prems), R0),
+    sort([ff(CL, CF)|T0], Sig0),
+    sort(R0, Rel0),
+    Max is max(MaxW, N0),
+    cm_iterate(N0, Max, st(Sig0, Rel0, Labels, []), Frame, Prems, Concl, Result).
+
+item_label(lf(L, _), L).
+item_label(rel(A, _), A).
+item_label(rel(_, B), B).
+
+cm_iterate(K, Max, St, Frame, Prems, Concl, Result) :-
+    nb_setval(nkt_cut, false),
+    (   cm_saturate(Frame, K, St, Open),
+        cm_model(Frame, Open, Model),
+        verify_countermodel(Frame, Model, Prems, Concl)
+    ->  Result = countermodel(Model)
+    ;   nb_getval(nkt_cut, false)
+    ->  Result = closed
+    ;   K < Max
+    ->  K1 is K + 1,
+        cm_iterate(K1, Max, St, Frame, Prems, Concl, Result)
+    ;   Result = unknown
+    ).
+
+rel_closure(kt, R, R) :- !.
+rel_closure(_, R, RC) :- trans_closure(R, RC).
+
+trans_closure(R, RC) :-
+    findall(A-C, (member(A-B, R), member(B-C, R)), New0),
+    sort(New0, New),
+    ord_union(R, New, R1),
+    (   R1 == R -> RC = R ; trans_closure(R1, RC) ).
+
+cm_closed(Frame, Sig, RC) :-
+    (   memberchk(tt(_, bot), Sig)
+    ;   member(tt(L, F), Sig), memberchk(ff(L, F), Sig)
+    ;   Frame == kl, member(A-A, RC)
+    ), !.
+
+% deterministic (non-branching) expansion
+cm_det(Sig, RC, New) :-
+    findall(S, cm_det1(Sig, RC, S), New0),
+    sort(New0, New1),
+    ord_subtract(New1, Sig, New).
+
+cm_det1(Sig, _, tt(L, A)) :- member(ff(L, imp(A, _)), Sig).
+cm_det1(Sig, _, ff(L, B)) :- member(ff(L, imp(_, B)), Sig).
+cm_det1(Sig, RC, ff(Y, A)) :- member(ff(L, p(A)), Sig), member(Y-L, RC).
+cm_det1(Sig, RC, ff(Y, A)) :- member(ff(L, f(A)), Sig), member(L-Y, RC).
+cm_det1(Sig, RC, tt(Y, A)) :- member(tt(L, g(A)), Sig), member(L-Y, RC).
+cm_det1(Sig, RC, tt(Y, A)) :- member(tt(L, h(A)), Sig), member(Y-L, RC).
+cm_det1(Sig, _, tt(L, A)) :- member(tt(L, and(A, _)), Sig).
+cm_det1(Sig, _, tt(L, B)) :- member(tt(L, and(_, B)), Sig).
+
+cm_saturate(Frame, K, st(Sig0, Rel0, Ls, Eqs), Open) :-
+    rel_closure(Frame, Rel0, RC),
+    \+ cm_closed(Frame, Sig0, RC),
+    cm_det(Sig0, RC, New),
+    (   New \== []
+    ->  ord_union(Sig0, New, Sig1),
+        cm_saturate(Frame, K, st(Sig1, RC, Ls, Eqs), Open)
+    ;   cm_branch(Frame, K, st(Sig0, RC, Ls, Eqs), Open)
+    ).
+
+% 1. connectedness (kl only): every two points are comparable or equal
+cm_branch(kl, K, st(Sig, RC, Ls, Eqs), Open) :-
+    member(X, Ls), member(Y, Ls), X @< Y,
+    \+ memberchk(X-Y, RC), \+ memberchk(Y-X, RC), !,
+    (   ord_add_element(RC, X-Y, R1), cm_saturate(kl, K, st(Sig, R1, Ls, Eqs), Open)
+    ;   ord_add_element(RC, Y-X, R1), cm_saturate(kl, K, st(Sig, R1, Ls, Eqs), Open)
+    ;   cm_merge(Y, X, st(Sig, RC, Ls, Eqs), St1), cm_saturate(kl, K, St1, Open)
+    ).
+% 2. true implication: branching
+cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
+    member(tt(L, imp(A, B)), Sig),
+    \+ memberchk(ff(L, A), Sig), \+ memberchk(tt(L, B), Sig), !,
+    (   ord_add_element(Sig, ff(L, A), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ;   ord_add_element(Sig, tt(L, B), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ).
+% 2b. false conjunction: branching
+cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
+    member(ff(L, and(A, B)), Sig),
+    \+ memberchk(ff(L, A), Sig), \+ memberchk(ff(L, B), Sig), !,
+    (   ord_add_element(Sig, ff(L, A), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ;   ord_add_element(Sig, ff(L, B), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ).
+% 3. existential formula (true P/F, false H/G) without witness
+cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
+    member(S, Sig), wit(S, Dir, L, Y, SY),
+    \+ ( member(Y, Ls), related(Dir, Y, L, RC), memberchk(SY, Sig) ), !,
+    cm_witness(Frame, K, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), St1),
+    cm_saturate(Frame, K, St1, Open).
+% 4. saturated and open
+cm_branch(_, _, St, St).
+
+wit(tt(L, p(A)), past, L, Y, tt(Y, A)).
+wit(tt(L, f(A)), fut, L, Y, tt(Y, A)).
+wit(ff(L, h(A)), past, L, Y, ff(Y, A)).
+wit(ff(L, g(A)), fut, L, Y, ff(Y, A)).
+
+related(past, Y, L, RC) :- memberchk(Y-L, RC).
+related(fut, Y, L, RC) :- memberchk(L-Y, RC).
+
+edge(past, Y, L, Y-L).
+edge(fut, Y, L, L-Y).
+
+cm_witness(_, K, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), St) :-
+    length(Ls, N),
+    (   N < K
+    ->  findall(Z, member(Z=_, Eqs), Zs), append(Ls, Zs, Used),
+        fresh_label(Used, C), Y = C,
+        edge(Dir, C, L, E),
+        ord_add_element(RC, E, R1),
+        ord_add_element(Sig, SY, S1),
+        ord_add_element(Ls, C, Ls1),
+        St = st(S1, R1, Ls1, Eqs)
+    ;   nb_setval(nkt_cut, true), fail
+    ).
+cm_witness(_, _, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), st(S1, RC, Ls, Eqs)) :-
+    member(Y, Ls), related(Dir, Y, L, RC),
+    ord_add_element(Sig, SY, S1).
+cm_witness(Frame, _, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), st(S1, R1, Ls, Eqs)) :-
+    Frame \== kl,
+    member(Y, Ls), \+ related(Dir, Y, L, RC),
+    edge(Dir, Y, L, E),
+    ord_add_element(RC, E, R1),
+    ord_add_element(Sig, SY, S1).
+
+cm_merge(Y, X, st(Sig, RC, Ls, Eqs), st(Sig1, RC1, Ls1, [Y=X|Eqs1])) :-
+    maplist(subst_signed(Y, X), Sig, Sig0), sort(Sig0, Sig1),
+    maplist(subst_edge(Y, X), RC, RC0), sort(RC0, RC1),
+    ord_del_element(Ls, Y, Ls1),
+    maplist(subst_eq(Y, X), Eqs, Eqs1).
+
+subst_signed(Y, X, tt(L, F), tt(L1, F)) :- subst_l(Y, X, L, L1).
+subst_signed(Y, X, ff(L, F), ff(L1, F)) :- subst_l(Y, X, L, L1).
+subst_edge(Y, X, A-B, A1-B1) :- subst_l(Y, X, A, A1), subst_l(Y, X, B, B1).
+subst_eq(Y, X, Z=W, Z=W1) :- subst_l(Y, X, W, W1).
+subst_l(Y, X, L, L1) :- ( L == Y -> L1 = X ; L1 = L ).
+
+fresh_label(Used, L) :-
+    member(L, [s, t, u, v, w, y, z, s1, t1, u1, v1, w1, s2, t2, u2, v2, w2,
+               s3, t3, u3, v3, w3, s4, t4, u4, v4, w4]),
+    \+ memberchk(L, Used), !.
+
+% ---- models ----------------------------------------------------------------
+% model(Worlds, Rel, Val, Lambda): Val = [Atom-Worlds], Lambda = [Label-World]
+
+cm_model(Frame, st(Sig, Rel, Ls, Eqs), model(Ls, RC, Val, Lambda)) :-
+    rel_closure(Frame, Rel, RC),
+    findall(Q, member(tt(_, at(Q)), Sig), Qs0),
+    findall(Q, member(ff(_, at(Q)), Sig), Qs1),
+    append(Qs0, Qs1, Qs2), sort(Qs2, Qs),
+    findall(Q-Ws, ( member(Q, Qs),
+                    findall(W, member(tt(W, at(Q)), Sig), Ws0), sort(Ws0, Ws) ),
+            Val),
+    findall(L-L, member(L, Ls), Lam0),
+    findall(Y-X, member(Y=X, Eqs), Lam1),
+    append(Lam0, Lam1, Lam2), sort(Lam2, Lambda).
+
+lambda(model(_, _, _, Lam), L, W) :- ( memberchk(L-W, Lam) -> true ; W = L ).
+
+holds(M, rel(A, B)) :- !,
+    lambda(M, A, WA), lambda(M, B, WB),
+    M = model(_, R, _, _), memberchk(WA-WB, R).
+holds(M, lf(L, F)) :- lambda(M, L, W), eval(M, W, F).
+
+eval(model(_, _, V, _), W, at(Q)) :- !, memberchk(Q-Ws, V), memberchk(W, Ws).
+eval(_, _, bot) :- !, fail.
+eval(M, W, imp(A, B)) :- !, ( eval(M, W, A) -> eval(M, W, B) ; true ).
+eval(M, W, p(A)) :- !, M = model(_, R, _, _), member(V-W, R), eval(M, V, A), !.
+eval(M, W, f(A)) :- !, M = model(_, R, _, _), member(W-V, R), eval(M, V, A), !.
+eval(M, W, g(A)) :- !, M = model(_, R, _, _), forall(member(W-V, R), eval(M, V, A)).
+eval(M, W, h(A)) :- !, M = model(_, R, _, _), forall(member(V-W, R), eval(M, V, A)).
+eval(M, W, and(A, B)) :- !, eval(M, W, A), eval(M, W, B).
+
+frame_ok(kt, _).
+frame_ok(trans, model(_, R, _, _)) :- trans_closure(R, RC), RC == R.
+frame_ok(kl, M) :-
+    frame_ok(trans, M),
+    M = model(Ws, R, _, _),
+    \+ member(W-W, R),
+    forall(( member(X, Ws), member(Y, Ws), X \== Y ),
+           ( memberchk(X-Y, R) ; memberchk(Y-X, R) )).
+
+verify_countermodel(Frame, M, Prems, Concl) :-
+    frame_ok(Frame, M),
+    forall(member(P, Prems), holds(M, P)),
+    \+ holds(M, Concl).
+
+% =========================================================================
+% 5. PROOF SEARCH in N(Kt) (+ trans<, conn<, ∧I_TL)
+% =========================================================================
+% Proof terms:
+%   prem(C)                  open premise (C = lf(L,F) or rel(A,B))
+%   asm(C, N)                assumption discharged by the rule marked N
+%   lemma(Name, C, Proof)    a proved lemma used as a premise
+%   rule(R, C, Premises, Marks)   Marks = [] or [N]
+%   R in impI, impE, botE, andI, andI_TL, andE1, andE2, pI, fI,
+%        pE(C), fE(C), trans, conn(A,B)
+%
+% Context: c(Hyps, Rels, Used, Hist, Opts)
+%   Hyps = [h(L, F, Proof)], Rels = [r(A, B, Proof)]
+
+nkt_prove(Prems, Concl, Opts, Proof) :-
+    option(max_depth(Max), Opts, 30),
+    flag(nkt_mark, _, 1),
+    ctx_init(Prems, Opts, C0),
+    add_lemmas(Opts, Prems, C0, C1),
+    between(1, Max, D),
+    prove(Concl, C1, D, P0), !,
+    clean_proof(P0, Proof).
+
+ctx_init(Prems, Opts, C) :-
+    foldl(add_prem, Prems, c([], [], [], [], Opts), C).
+
+add_prem(lf(L, F), c(H, R, U, Hi, O), c(H1, R, U, Hi, O)) :-
+    add_hyp(L, F, prem(lf(L, F)), H, H1).
+add_prem(rel(A, B), c(H, R, U, Hi, O), c(H, R1, U, Hi, O)) :-
+    add_rel(A, B, prem(rel(A, B)), R, R1).
+
+add_lemmas(Opts, Prems, C0, C) :-
+    findall(S, member(lemma(S), Opts), Ss),
+    foldl(add_lemma(Prems, Opts), Ss, C0-1, C-_).
+
+add_lemma(Prems, Opts, S, C0-I, C-I1) :-
+    nkt_parse_lf(S, lf(L, F)),
+    exclude([X]>>(X = lemma(_) ; X == tl), Opts, Opts1),   % lemmas: sound rules only
+    (   nkt_prove(Prems, lf(L, F), Opts1, PL)
+    ->  true
+    ;   format('Lemma ~w could not be proved.~n', [S]), fail
+    ),
+    ( I == 1 -> format(atom(Name), 'Δ~w', [L]) ; format(atom(Name), 'Δ~w~w', [L, I]) ),
+    C0 = c(H, R, U, Hi, O),
+    add_hyp(L, F, lemma(Name, lf(L, F), PL), H, H1),
+    C = c(H1, R, U, Hi, O),
+    I1 is I + 1.
+
+add_hyp(L, F, _, H, H) :- memberchk(h(L, F, _), H), !.
+add_hyp(L, F, P, H0, H) :-
+    append(H0, [h(L, F, P)], H1),
+    (   is_and(F, A, B)
+    ->  add_hyp(L, A, rule(andE1, lf(L, A), [P], []), H1, H2),
+        add_hyp(L, B, rule(andE2, lf(L, B), [P], []), H2, H)
+    ;   H = H1
+    ).
+
+add_rel(A, B, _, R, R) :- memberchk(r(A, B, _), R), !.
+add_rel(A, B, P, R, [r(A, B, P)|R]).
+
+new_mark(N) :- flag(nkt_mark, N, N + 1).
+
+ctx_labels(G, c(H, R, _, _, _), Ls) :-
+    findall(L, member(h(L, _, _), H), L1),
+    findall(L, (member(r(A, B, _), R), (L = A ; L = B)), L2),
+    ( G = lf(GL, _) -> L3 = [GL] ; L3 = [] ),
+    append([L1, L2, L3], L4), sort(L4, Ls).
+
+concl(prem(C), C).
+concl(asm(C, _), C).
+concl(lemma(_, C, _), C).
+concl(rule(_, C, _, _), C).
+
+has_opt(c(_, _, _, _, O), X) :- memberchk(X, O).
+
+% loop check: the same goal with the same hypotheses on the same branch
+prove(G, C0, D, P) :-
+    D > 0, D1 is D - 1,
+    ge_saturate(C0, C),
+    C = c(H, R, U, Hist, O),
+    findall(L-F, member(h(L, F, _), H), K1), msort(K1, K1s),
+    findall(A-B, member(r(A, B, _), R), K2), msort(K2, K2s),
+    Key = k(G, K1s, K2s),
+    \+ memberchk(Key, Hist),
+    prove1(G, c(H, R, U, [Key|Hist], O), D1, P).
+
+% GE / HE applied forward along the available relations
+ge_saturate(c(H0, R, U, Hi, O), C) :-
+    (   member(h(L, T, PH), H0),
+        (   T = g(A), member(r(L, Y, PR), R), Rule = gE
+        ;   T = h(A), member(r(Y, L, PR), R), Rule = hE
+        ),
+        \+ memberchk(h(Y, A, _), H0)
+    ->  add_hyp(Y, A, rule(Rule, lf(Y, A), [PH, PR], []), H0, H1),
+        ge_saturate(c(H1, R, U, Hi, O), C)
+    ;   C = c(H0, R, U, Hi, O)
+    ).
+
+% axiom
+prove1(lf(L, F), c(H, _, _, _, _), _, P) :- memberchk(h(L, F, P), H), !.
+prove1(gbot, c(H, _, _, _, _), _, P) :- memberchk(h(_, bot, P), H), !.
+% ∧I (∧I_TL if allowed)
+prove1(lf(L, F), C, D, P) :- is_and(F, A, B), !, and_intro(L, A, B, C, D, P).
+% →I (invertible)
+prove1(lf(L, imp(A, B)), C, D, rule(impI, lf(L, imp(A, B)), [P], [N])) :-
+    B \== bot, !,
+    new_mark(N), assume(lf(L, A), N, C, C1),
+    prove(lf(L, B), C1, D, P).
+prove1(lf(L, imp(A, bot)), C, D, rule(impI, lf(L, imp(A, bot)), [P], [N])) :- !,
+    new_mark(N), assume(lf(L, A), N, C, C1),
+    prove(lf(L, bot), C1, D, P).
+% GI / HI (invertible): fresh label
+prove1(lf(L, g(A)), C, D, rule(gI(X), lf(L, g(A)), [P], [N])) :- !,
+    ctx_labels(lf(L, g(A)), C, Ls), fresh_label(Ls, X),
+    new_mark(N), assume(rel(L, X), N, C, C1),
+    prove(lf(X, A), C1, D, P).
+prove1(lf(L, h(A)), C, D, rule(hI(X), lf(L, h(A)), [P], [N])) :- !,
+    ctx_labels(lf(L, h(A)), C, Ls), fresh_label(Ls, X),
+    new_mark(N), assume(rel(X, L), N, C, C1),
+    prove(lf(X, A), C1, D, P).
+% L : ⊥  -- ⊥ at any label, then ⊥E to L
+prove1(lf(L, bot), C, D, P) :- !,
+    prove(gbot, C, D, P0), relabel_bot(P0, L, P).
+% eager PE / FE (invertible)
+prove1(G, C, D, P) :-
+    unused_tense_hyp(C, h(L, T, PH)), !,
+    tense_elim(G, h(L, T, PH), C, D, P).
+% ⊥: elimination of an implication ending in ⊥
+prove1(gbot, C, D, P) :- !,
+    (   C = c(H, _, _, _, _),
+        member(h(Y, F, PH), H), \+ is_and(F, _, _),
+        chain(F, As, bot), As \== [],
+        prove_all(Y, As, C, D, PAs),
+        build_impE(PH, Y, F, As, PAs, P)
+    ;   has_opt(C, tl), tl_clash(C, P)
+    ;   has_opt(C, trans), trans_step(gbot, C, D, P)
+    ;   has_opt(C, conn), conn_rule(gbot, C, D, P)
+    ).
+
+prove1(lf(L, F), C, D, P) :-
+    (   F = p(A), rel_avail(C, X, L, Path), Wrap = past
+    ;   F = f(A), rel_avail(C, L, X, Path), Wrap = fut
+    ),
+    prove(lf(X, A), C, D, PA),
+    C = c(_, R, _, _, _),
+    chain_build(Path, R, RelP, Ws),
+    (   Wrap == past -> In = rule(pI, lf(L, F), [PA, RelP], [])
+    ;   In = rule(fI, lf(L, F), [PA, RelP], [])
+    ),
+    wrap_trans(Ws, In, P).
+prove1(lf(L, F), C, D, P) :-
+    C = c(H, _, _, _, _),
+    member(h(L, G, PH), H), \+ is_and(G, _, _),
+    chain(G, As, F), As \== [],
+    prove_all(L, As, C, D, PAs),
+    build_impE(PH, L, G, As, PAs, P).
+prove1(lf(L, F), C, D, P) :-
+    has_opt(C, trans), trans_step(lf(L, F), C, D, P).
+prove1(lf(L, F), C, D, rule(botE, lf(L, F), [PB], [N])) :-
+    C = c(H, _, _, _, _),
+    \+ memberchk(h(L, imp(F, bot), _), H),
+    new_mark(N), assume(lf(L, imp(F, bot)), N, C, C1),
+    prove(gbot, C1, D, PB).
+prove1(lf(L, F), C, D, P) :-
+    has_opt(C, conn), conn_rule(lf(L, F), C, D, P).
+
+% trans< as a general step: from a < b and b < c, assume a < c and go on
+trans_step(G, C, D, rule(trans, Concl, [R1, R2, Sub], [N])) :-
+    C = c(_, R, _, _, _),
+    member(r(A, B, R1), R), member(r(B, Cc, R2), R),
+    A \== Cc, \+ memberchk(r(A, Cc, _), R),
+    new_mark(N), assume(rel(A, Cc), N, C, C1),
+    prove(G, C1, D, Sub),
+    uses_mark(Sub, N),
+    concl(Sub, Concl).
+
+% With ∧I_TL: y : A and z : ¬A at different labels give y : A ∧ ¬A,
+% hence y : ⊥ by ∧E and →E (article, Section A.8).
+tl_clash(c(H, _, _, _, _), P) :-
+    member(h(Y, A, PA), H), A \== bot,
+    member(h(Z, imp(A, bot), PN), H), Z \== Y, !,
+    and_f(A, imp(A, bot), AN),
+    Conj = rule(andI_TL, lf(Y, AN), [PA, PN], []),
+    P = rule(impE, lf(Y, bot),
+             [rule(andE2, lf(Y, imp(A, bot)), [Conj], []),
+              rule(andE1, lf(Y, A), [Conj], [])], []).
+% atomic, P- and F-goals
+assume(lf(L, F), N, c(H, R, U, Hi, O), c(H1, R, U, Hi, O)) :-
+    add_hyp(L, F, asm(lf(L, F), N), H, H1).
+assume(rel(A, B), N, c(H, R, U, Hi, O), c(H, R1, U, Hi, O)) :-
+    add_rel(A, B, asm(rel(A, B), N), R, R1).
+
+relabel_bot(P0, L, P) :-
+    concl(P0, lf(Y, bot)),
+    (   Y == L -> P = P0 ; P = rule(botE, lf(L, bot), [P0], []) ).
+
+and_intro(L, A, B, C, D, rule(R, lf(L, F), [PA, PB], [])) :-
+    and_f(A, B, F),
+    (   has_opt(C, tl)
+    ->  ctx_labels(lf(L, F), C, Ls0), exclude(==(L), Ls0, Ls1), Ls = [L|Ls1],
+        member(Y, Ls), prove(lf(Y, A), C, D, PA),
+        member(Z, Ls), prove(lf(Z, B), C, D, PB),
+        (   Y == L, Z == L -> R = andI ; R = andI_TL )
+    ;   prove(lf(L, A), C, D, PA), prove(lf(L, B), C, D, PB), R = andI
+    ).
+
+chain(F, [], F).
+chain(imp(A, B), [A|As], H) :- chain(B, As, H).
+
+prove_all(_, [], _, _, []).
+prove_all(L, [A|As], C, D, [P|Ps]) :- prove(lf(L, A), C, D, P), prove_all(L, As, C, D, Ps).
+
+build_impE(P, _, _, [], [], P).
+build_impE(P0, L, imp(A, B), [A|As], [PA|PAs], P) :-
+    build_impE(rule(impE, lf(L, B), [P0, PA], []), L, B, As, PAs, P).
+
+unused_tense_hyp(c(H, _, U, _, _), h(L, T, P)) :-
+    member(h(L, T, P), H), ( T = p(_) ; T = f(_) ),
+    \+ memberchk(L-T, U).
+
+tense_elim(G, h(L, T, PH), C, D, P) :-
+    ctx_labels(G, C, Ls), fresh_label(Ls, X),
+    new_mark(N),
+    C = c(H, R, U, Hi, O),
+    C0 = c(H, R, [L-T|U], Hi, O),
+    (   T = p(A) -> Rel = rel(X, L), RN = pE(X)
+    ;   T = f(A), Rel = rel(L, X), RN = fE(X)
+    ),
+    assume(lf(X, A), N, C0, C1), assume(Rel, N, C1, C2),
+    prove(G, C2, D, Sub0),
+    concl(Sub0, lf(Y, _)),
+    (   Y == X -> Sub = rule(botE, lf(L, bot), [Sub0], []) ; Sub = Sub0 ),
+    concl(Sub, Concl),
+    (   uses_mark(Sub, N)
+    ->  P = rule(RN, Concl, [PH, Sub], [N])
+    ;   P = Sub
+    ).
+
+% relation X < Y available, directly or (with trans<) by a chain
+rel_avail(c(_, R, _, _, _), X, Y, [X, Y]) :- member(r(X, Y, _), R).
+rel_avail(C, X, Y, Path) :-
+    has_opt(C, trans), C = c(_, R, _, _, _),
+    ( var(X) -> member(r(X, _, _), R) ; true ),
+    rel_path(X, Y, R, [X], Path0),
+    length(Path0, Len), Len > 2,
+    Path = Path0.
+
+rel_path(X, Y, R, Vis, [X|Rest]) :-
+    member(r(X, Z, _), R), \+ memberchk(Z, Vis),
+    (   Y = Z, Rest = [Z]
+    ;   rel_path(Z, Y, R, [Z|Vis], Rest)
+    ).
+
+chain_build([A, B], R, P, []) :- !, memberchk(r(A, B, P), R).
+chain_build([A, B, C|T], R, P, [tw(R1, R2, N)|Ws]) :-
+    memberchk(r(A, B, R1), R), memberchk(r(B, C, R2), R),
+    new_mark(N),
+    chain_build([A, C|T], [r(A, C, asm(rel(A, C), N))|R], P, Ws).
+
+wrap_trans([], P, P).
+wrap_trans([tw(R1, R2, N)|Ws], In, rule(trans, C, [R1, R2, P1], [N])) :-
+    wrap_trans(Ws, In, P1), concl(P1, C).
+
+% conn<:  from a : B, and G derived from [b : B], from [a < b], from [b < a]
+conn_rule(G0, C, D, rule(conn(A, B), G, [PB, P1, P2, P3], [N])) :-
+    C = c(H, R, _, _, _),
+    ctx_labels(G0, C, Ls),
+    member(h(A, BF, PB), H), member(B, Ls), A \== B,
+    \+ memberchk(h(B, BF, _), H),
+    findall(X-Y, member(r(X, Y, _), R), E0), sort(E0, E), trans_closure(E, EC),
+    \+ memberchk(A-B, EC), \+ memberchk(B-A, EC),
+    ( G0 = gbot -> G = lf(A, bot) ; G = G0 ),
+    new_mark(N),
+    assume(lf(B, BF), N, C, C1), prove(G, C1, D, P1),
+    assume(rel(A, B), N, C, C2), prove(G, C2, D, P2),
+    assume(rel(B, A), N, C, C3), prove(G, C3, D, P3).
+
+% =========================================================================
+% 6. POST-PROCESSING: drop vacuous marks, renumber marks from the root
+% =========================================================================
+
+uses_mark(asm(_, N), M) :- N == M, !.
+uses_mark(rule(_, _, Ps, _), M) :- member(P, Ps), uses_mark(P, M), !.
+
+clean_proof(P0, P) :-
+    drop_vacuous(P0, P1),
+    collect_marks(P1, Ms0, []),
+    numlist_map(Ms0, 1, Map),
+    renumber(P1, Map, P).
+
+drop_vacuous(prem(C), prem(C)).
+drop_vacuous(asm(C, N), asm(C, N)).
+drop_vacuous(lemma(Nm, C, P0), lemma(Nm, C, P)) :- clean_proof(P0, P).
+drop_vacuous(rule(R, C, Ps0, Ms0), rule(R, C, Ps, Ms)) :-
+    maplist(drop_vacuous, Ps0, Ps),
+    include([M]>>(member(Q, Ps), uses_mark(Q, M)), Ms0, Ms).
+
+collect_marks(prem(_), L, L).
+collect_marks(asm(_, _), L, L).
+collect_marks(lemma(_, _, _), L, L).
+collect_marks(rule(_, _, Ps, Ms), L0, L) :-
+    append(Ms, L1, L0),
+    foldl([P, A0, A]>>collect_marks(P, A0, A), Ps, L1, L).
+
+% collect_marks builds a difference list in pre-order (root first)
+numlist_map(Ms, I, Map) :- numlist_map_(Ms, I, Map).
+numlist_map_([], _, []).
+numlist_map_([M|Ms], I, [M-I|Map]) :- I1 is I + 1, numlist_map_(Ms, I1, Map).
+
+renumber(prem(C), _, prem(C)).
+renumber(lemma(N, C, P), _, lemma(N, C, P)).
+renumber(asm(C, N), Map, asm(C, N1)) :- memberchk(N-N1, Map).
+renumber(rule(R, C, Ps0, Ms0), Map, rule(R, C, Ps, Ms)) :-
+    maplist([M, M1]>>memberchk(M-M1, Map), Ms0, Ms),
+    maplist([P0, P1]>>renumber(P0, Map, P1), Ps0, Ps).
+
+% =========================================================================
+% 7. INDEPENDENT PROOF CHECKER
+% =========================================================================
+% nkt_check(+Proof, +Premises, +Opts): every rule application is correct,
+% the side conditions of PE/FE hold, all marks are discharged, and the
+% open assumptions are among the premises.
+
+nkt_check(Proof, Prems, Opts) :-
+    check(Proof, Opts, _, Open),
+    forall(member(X, Open),
+           ( X = prem(C), memberchk(C, Prems) )).
+
+check(prem(C), _, C, [prem(C)]).
+check(asm(C, N), _, C, [asm(C, N)]).
+check(lemma(_, C, P), O, C, Open) :- check(P, O, C, Open).
+check(rule(R, C, Ps, Ms), O, C, Open) :-
+    maplist([P, Ci, Oi]>>check(P, O, Ci, Oi), Ps, Cs, Opens),
+    (   rule_ok(R, C, Cs, Ms, O, Opens, Open)
+    ->  true
+    ;   format('Checker: incorrect application of ~w with conclusion ~w~n', [R, C]),
+        fail
+    ).
+
+rule_ok(impI, lf(L, imp(A, B)), [lf(L, B)], Ms, _, [O1], Open) :-
+    discharge(O1, Ms, [lf(L, A)], Open).
+rule_ok(impE, lf(L, B), [lf(L, imp(A, B)), lf(L, A)], [], _, [O1, O2], Open) :-
+    append(O1, O2, Open).
+rule_ok(botE, lf(L, A), [lf(_, bot)], Ms, _, [O1], Open) :-
+    discharge(O1, Ms, [lf(L, imp(A, bot))], Open).
+rule_ok(andI, lf(L, F), [lf(L, A), lf(L, B)], [], _, [O1, O2], Open) :-
+    is_and(F, A, B), append(O1, O2, Open).
+rule_ok(andI_TL, lf(_, F), [lf(_, A), lf(_, B)], [], O, [O1, O2], Open) :-
+    memberchk(tl, O), is_and(F, A, B), append(O1, O2, Open).
+rule_ok(andE1, lf(L, A), [lf(L, F)], [], _, [O1], O1) :- is_and(F, A, _).
+rule_ok(andE2, lf(L, B), [lf(L, F)], [], _, [O1], O1) :- is_and(F, _, B).
+rule_ok(pI, lf(L, p(A)), [lf(X, A), rel(X, L)], [], _, [O1, O2], Open) :-
+    append(O1, O2, Open).
+rule_ok(fI, lf(L, f(A)), [lf(X, A), rel(L, X)], [], _, [O1, O2], Open) :-
+    append(O1, O2, Open).
+rule_ok(pE(X), lf(Y, G), [lf(B, p(A)), lf(Y, G)], Ms, _, [O1, O2], Open) :-
+    X \== B, X \== Y,
+    discharge(O2, Ms, [lf(X, A), rel(X, B)], O2r),
+    \+ label_in_open(X, O1), \+ label_in_open(X, O2r),
+    append(O1, O2r, Open).
+rule_ok(fE(X), lf(Y, G), [lf(B, f(A)), lf(Y, G)], Ms, _, [O1, O2], Open) :-
+    X \== B, X \== Y,
+    discharge(O2, Ms, [lf(X, A), rel(B, X)], O2r),
+    \+ label_in_open(X, O1), \+ label_in_open(X, O2r),
+    append(O1, O2r, Open).
+rule_ok(gI(X), lf(L, g(A)), [lf(X, A)], Ms, _, [O1], Open) :-
+    X \== L, discharge(O1, Ms, [rel(L, X)], Open), \+ label_in_open(X, Open).
+rule_ok(hI(X), lf(L, h(A)), [lf(X, A)], Ms, _, [O1], Open) :-
+    X \== L, discharge(O1, Ms, [rel(X, L)], Open), \+ label_in_open(X, Open).
+rule_ok(gE, lf(Y, A), [lf(L, g(A)), rel(L, Y)], [], _, [O1, O2], Open) :-
+    append(O1, O2, Open).
+rule_ok(hE, lf(Y, A), [lf(L, h(A)), rel(Y, L)], [], _, [O1, O2], Open) :-
+    append(O1, O2, Open).
+rule_ok(trans, C, [rel(A, B), rel(B, D), C], Ms, O, [O1, O2, O3], Open) :-
+    ( memberchk(trans, O) ; memberchk(conn, O) ),
+    discharge(O3, Ms, [rel(A, D)], O3r),
+    append([O1, O2, O3r], Open).
+rule_ok(conn(A, B), C, [lf(A, BF), C, C, C], Ms, O, [O1, O2, O3, O4], Open) :-
+    memberchk(conn, O),
+    discharge(O2, Ms, [lf(B, BF)], O2r),
+    discharge(O3, Ms, [rel(A, B)], O3r),
+    discharge(O4, Ms, [rel(B, A)], O4r),
+    append([O1, O2r, O3r, O4r], Open).
+
+discharge(Open, [], _, Open).
+discharge(Open, [N], Allowed, Rest) :-
+    forall(member(asm(X, M), Open), ( M \== N ; memberchk(X, Allowed) )),
+    exclude([asm(_, M)]>>(M == N), Open, Rest).
+
+label_in_open(X, Open) :-
+    member(A, Open), ( A = prem(C) ; A = asm(C, _) ),
+    item_mentions(C, X), !.
+
+item_mentions(lf(L, _), X) :- L == X.
+item_mentions(rel(A, B), X) :- ( A == X ; B == X ).
+
+% =========================================================================
+% 8. RENDERING: text trees and bussproofs
+% =========================================================================
+
+rule_name(text, impI, '→I').
+rule_name(text, impE, '→E').
+rule_name(text, botE, '⊥E').
+rule_name(text, andI, '∧I').
+rule_name(text, andI_TL, '∧I_TL').
+rule_name(text, andE1, '∧E1').
+rule_name(text, andE2, '∧E2').
+rule_name(text, pI, 'PI').
+rule_name(text, fI, 'FI').
+rule_name(text, pE(_), 'PE').
+rule_name(text, fE(_), 'FE').
+rule_name(text, trans, 'trans<').
+rule_name(text, gI(_), 'GI').
+rule_name(text, hI(_), 'HI').
+rule_name(text, gE, 'GE').
+rule_name(text, hE, 'HE').
+rule_name(text, conn(_, _), 'conn<').
+rule_name(latex, impI, '{\\to}\\mathrm{I}').
+rule_name(latex, impE, '{\\to}\\mathrm{E}').
+rule_name(latex, botE, '{\\bot}\\mathrm{E}').
+rule_name(latex, andI, '{\\land}\\mathrm{I}').
+rule_name(latex, andI_TL, '{\\land}\\mathrm{I}_{TL}').
+rule_name(latex, andE1, '{\\land}\\mathrm{E}_1').
+rule_name(latex, andE2, '{\\land}\\mathrm{E}_2').
+rule_name(latex, pI, '\\mathrm{PI}').
+rule_name(latex, fI, '\\mathrm{FI}').
+rule_name(latex, pE(_), '\\mathrm{PE}').
+rule_name(latex, fE(_), '\\mathrm{FE}').
+rule_name(latex, trans, '\\mathrm{trans}_<').
+rule_name(latex, gI(_), '\\mathrm{GI}').
+rule_name(latex, hI(_), '\\mathrm{HI}').
+rule_name(latex, gE, '\\mathrm{GE}').
+rule_name(latex, hE, '\\mathrm{HE}').
+rule_name(latex, conn(_, _), '\\mathrm{conn}_<').
+
+rule_label(M, R, Ms, S) :-
+    rule_name(M, R, N),
+    (   Ms = [K], M == latex -> format(atom(S), '~w,\\ ~w', [N, K])
+    ;   Ms = [K] -> format(atom(S), '~w, ~w', [N, K])
+    ;   S = N ).
+
+% ---- text ------------------------------------------------------------------
+
+nkt_text(P) :-
+    text_block(P, Lines),
+    forall(member(L, Lines), (write('    '), write(L), nl)).
+
+sup(N, S) :-
+    number_codes(N, Ds),
+    maplist([D, C]>>( nth0(I, `0123456789`, D),
+                      nth0(I, ['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'], C) ), Ds, Cs),
+    atomic_list_concat(Cs, S).
+
+text_block(prem(C), [S]) :- fmt_item(text, C, S).
+text_block(asm(C, N), [S]) :-
+    fmt_item(text, C, S0), sup(N, Sup), format(atom(S), '[~w]~w', [S0, Sup]).
+text_block(lemma(Nm, C, _), [S1, S]) :-
+    fmt_item(text, C, S), atom_length(S, W), atom_length(Nm, NW),
+    Pad is max(0, (W - NW) // 2), pad_left(Nm, Pad, S1).
+text_block(rule(R, C, Ps, Ms), Lines) :-
+    maplist(text_block, Ps, Bs),
+    hcat(Bs, Top),
+    fmt_item(text, C, CS),
+    rule_label(text, R, Ms, Lab),
+    block_width(Top, TW), atom_length(CS, CW),
+    LW is max(TW, CW),
+    OffT is (LW - TW) // 2, OffC is (LW - CW) // 2,
+    maplist([L0, L1]>>pad_left(L0, OffT, L1), Top, Top1),
+    length(Dashes, LW), maplist(=('─'), Dashes), atomic_list_concat(Dashes, DL),
+    format(atom(RuleLine), '~w ~w', [DL, Lab]),
+    pad_left(CS, OffC, CL),
+    append(Top1, [RuleLine, CL], Lines0),
+    normalize_block(Lines0, Lines).
+
+pad_left(S, N, S1) :-
+    length(Sp, N), maplist(=(' '), Sp), atomic_list_concat(Sp, P),
+    atom_concat(P, S, S1).
+
+block_width(Lines, W) :-
+    foldl([L, W0, W1]>>(atom_length(L, N), W1 is max(W0, N)), Lines, 0, W).
+
+normalize_block(Lines, Out) :-
+    block_width(Lines, W),
+    maplist([L, L1]>>pad_right(L, W, L1), Lines, Out).
+
+pad_right(S, W, S1) :-
+    atom_length(S, N), K is W - N,
+    length(Sp, K), maplist(=(' '), Sp), atomic_list_concat(Sp, P),
+    atom_concat(S, P, S1).
+
+hcat([B], B1) :- !, normalize_block(B, B1).
+hcat(Bs, Out) :-
+    maplist(normalize_block, Bs, Bs1),
+    maplist(length, Bs1, Hs), max_list(Hs, H),
+    maplist(raise(H), Bs1, Bs2),
+    transpose_rows(Bs2, Rows),
+    maplist([Row, L]>>atomic_list_concat(Row, '   ', L), Rows, Out).
+
+raise(H, B, B1) :-
+    length(B, N), K is H - N,
+    B = [L|_], atom_length(L, W),
+    length(Sp, W), maplist(=(' '), Sp), atomic_list_concat(Sp, Blank),
+    length(Ex, K), maplist(=(Blank), Ex),
+    append(Ex, B, B1).
+
+transpose_rows([B|Bs], Rows) :-
+    length(B, H), numlist(1, H, Is),
+    maplist([I, Row]>>maplist([Bk, X]>>nth1(I, Bk, X), [B|Bs], Row), Is, Rows).
+
+% ---- bussproofs -----------------------------------------------------------
+
+nkt_latex(P) :-
+    nkt_latex_string(P, S), write(S).
+
+nkt_latex_string(P, S) :-
+    with_output_to(string(S0), (writeln('\\begin{prooftree}'), buss(P), writeln('\\end{prooftree}'))),
+    S = S0.
+
+buss(prem(C)) :-
+    fmt_item(latex, C, S), format('\\AxiomC{$~w$}~n', [S]).
+buss(asm(C, N)) :-
+    fmt_item(latex, C, S), format('\\AxiomC{$[~w]^{~w}$}~n', [S, N]).
+buss(lemma(Nm, C, _)) :-
+    fmt_item(latex, C, S), lemma_tex(Nm, NT),
+    format('\\AxiomC{$~w$}~n\\noLine~n\\UnaryInfC{$~w$}~n', [NT, S]).
+buss(rule(R, C, Ps, Ms)) :-
+    maplist(buss, Ps),
+    rule_label(latex, R, Ms, Lab),
+    fmt_item(latex, C, S),
+    length(Ps, N), infc(N, Inf),
+    format('\\RightLabel{$\\scriptstyle ~w$}~n\\~w{$~w$}~n', [Lab, Inf, S]).
+
+lemma_tex(Nm, T) :- sub_atom(Nm, 0, 1, A, _), sub_atom(Nm, 1, A, 0, I),
+    format(atom(T), '\\Delta_{~w}', [I]).
+
+infc(1, 'UnaryInfC').
+infc(2, 'BinaryInfC').
+infc(3, 'TrinaryInfC').
+infc(4, 'QuaternaryInfC').
+infc(5, 'QuinaryInfC').
+
+% =========================================================================
+% 9. TOP LEVEL
+% =========================================================================
+
+nkt(S) :- nkt(S, []).
+
+:- initialization(set_stream(user_output, encoding(utf8))).
+nkt(S, Opts) :- nkt(S, Opts, _).
+
+% nkt(+Sequent, +Opts, -Result)
+%   Result = result(Countermodel, Proof)
+nkt(S, Opts0, result(CM, Proof)) :-
+    normalize_opts(Opts0, Opts, Frame),
+    nkt_parse(S, Prems, Concl),
+    option(max_worlds(MaxW), Opts, 7),
+    ( memberchk(tl, Opts) -> TLs = ' + ∧I_TL' ; TLs = '' ),
+    format('~n=== ~w~n', [S]),
+    frame_name(Frame, FN), format('    system: ~w~w~n', [FN, TLs]),
+    nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
+    report_cm(CM, Frame),
+    (   CM = countermodel(_), \+ memberchk(tl, Opts)
+    ->  frame_name(Frame, FN2),
+        format('    => not derivable in ~w (soundness).~n', [FN2]),
+        Proof = none
+    ;   (   CM = countermodel(_)
+        ->  format('    ∧I_TL is enabled: searching for a derivation anyway.~n')
+        ;   true
+        ),
+        (   nkt_prove(Prems, Concl, Opts, P)
+        ->  (   nkt_check(P, Prems, Opts)
+            ->  format('    Proof found and checked.~n~n'),
+                print_lemmas(P, Opts),
+                nkt_text(P), nl,
+                (   option(latex(false), Opts) -> true
+                ;   nkt_latex(P), nl
+                ),
+                Proof = P
+            ;   format('    Proof found but REJECTED by the checker.~n'),
+                Proof = rejected(P)
+            )
+        ;   format('    No proof found within the depth bound.~n'),
+            Proof = none
+        )
+    ).
+
+normalize_opts(O0, O, Frame) :-
+    (   memberchk(system(kl), O0)
+    ->  Frame = kl, union(O0, [trans, conn], O)
+    ;   memberchk(trans, O0)
+    ->  Frame = trans, O = O0
+    ;   Frame = kt, O = O0
+    ).
+
+frame_name(kt, 'N(Kt)').
+frame_name(trans, 'N(Kt) + trans<').
+frame_name(kl, 'N(Kl)').
+
+frame_desc(kt, 'Kt frame, no condition on <').
+frame_desc(trans, 'transitive frame').
+frame_desc(kl, 'strict linear order').
+
+frame_class(kt, 'every frame').
+frame_class(trans, 'every transitive frame').
+frame_class(kl, 'every strict linear order').
+
+report_cm(countermodel(M), Frame) :- !,
+    frame_desc(Frame, FD),
+    format('    Countermodel (~w):~n', [FD]),
+    print_model(M).
+report_cm(closed, Frame) :- !,
+    frame_class(Frame, FC),
+    format('    The countermodel tree closes: valid in ~w.~n', [FC]).
+report_cm(unknown, _) :-
+    format('    No countermodel within the size bound.~n').
+
+print_model(model(Ws, R, V, Lam)) :-
+    atomic_list_concat(Ws, ', ', WS),
+    format('      W = {~w}~n', [WS]),
+    findall(S, (member(A-B, R), format(atom(S), '~w < ~w', [A, B])), Rs),
+    atomic_list_concat(Rs, ', ', RS),
+    format('      < = {~w}~n', [RS]),
+    forall(member(Q-Qs, V),
+           ( atomic_list_concat(Qs, ', ', QS), format('      V(~w) = {~w}~n', [Q, QS]) )),
+    findall(S, (member(L-W, Lam), L \== W, format(atom(S), '~w ↦ ~w', [L, W])), Ids),
+    (   Ids == [] -> true
+    ;   atomic_list_concat(Ids, ', ', IS), format('      labels identified: ~w~n', [IS])
+    ).
+
+print_lemmas(P, _) :-
+    forall(sub_lemma(P, Nm, C, PL),
+           ( fmt_item(text, C, CS),
+             format('    Lemma ~w : ~w~n~n', [Nm, CS]),
+             nkt_text(PL), nl )).
+
+sub_lemma(lemma(Nm, C, P), Nm, C, P).
+sub_lemma(rule(_, _, Ps, _), Nm, C, P) :- member(Q, Ps), sub_lemma(Q, Nm, C, P).
+
+% =========================================================================
+% 10. HTML EXPORT (MathJax 3 + bussproofs)
+% =========================================================================
+% nkt_html(+File, +Entries): Entries = [entry(Title, Sequent, Opts)]
+
+nkt_html(File, Entries) :-
+    setup_call_cleanup(open(File, write, S, [encoding(utf8)]),
+                       html_page(S, Entries), close(S)).
+
+html_page(S, Entries) :-
+    format(S, '<!doctype html>~n<html lang="en"><head><meta charset="utf-8">~n', []),
+    format(S, '<meta name="viewport" content="width=device-width, initial-scale=1">~n', []),
+    format(S, '<title>N(Kt) proofs</title>~n', []),
+    format(S, '<script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>~n', []),
+    format(S, '<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>~n', []),
+    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto}</style>~n', []),
+    format(S, '</head><body>~n<h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>~n', []),
+    forall(member(E, Entries), html_entry(S, E)),
+    format(S, '</body></html>~n', []).
+
+html_entry(S, entry(Title, Seq, Opts0)) :-
+    normalize_opts(Opts0, Opts, Frame),
+    nkt_parse(Seq, Prems, Concl),
+    option(max_worlds(MaxW), Opts, 7),
+    (   memberchk(tl, Opts) -> TL = ' + ∧I_TL' ; TL = '' ),
+    frame_name(Frame, FN),
+    format(S, '<h2>~w</h2>~n<p class="seq">~w &nbsp; [~w~w]</p>~n',
+           [Title, Seq, FN, TL]),
+    nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
+    with_output_to(string(CMS), report_cm(CM, Frame)),
+    format(S, '<pre>~w</pre>~n', [CMS]),
+    (   ( CM \= countermodel(_) ; memberchk(tl, Opts) ),
+        nkt_prove(Prems, Concl, Opts, P),
+        nkt_check(P, Prems, Opts)
+    ->  forall(sub_lemma(P, Nm, C, PL),
+               ( fmt_item(latex, C, CL), lemma_tex(Nm, NT),
+                 format(S, '<p>$~w$ : derivation of $~w$</p>~n', [NT, CL]),
+                 nkt_latex_string(PL, LS),
+                 format(S, '<div class="proof">~n~w</div>~n', [LS]) )),
+        nkt_latex_string(P, PS),
+        format(S, '<div class="proof">~n~w</div>~n', [PS])
+    ;   true
+    ).

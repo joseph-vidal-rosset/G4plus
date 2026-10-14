@@ -1,0 +1,17 @@
+\begin{prooftree}
+\AxiomC{$b : \neg (PQ \land FQ)$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$b < c$}
+\RightLabel{$\scriptstyle \mathrm{PI}$}
+\BinaryInfC{$c : PQ$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$d < b$}
+\RightLabel{$\scriptstyle \mathrm{FI}$}
+\BinaryInfC{$d : FQ$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
+\BinaryInfC{$b : PQ \land FQ$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$b : \neg Q$}
+\end{prooftree}

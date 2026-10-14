@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>N(Kt) proofs</title>
+<script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
+<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto}</style>
+</head><body>
+<h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>
+<h2>A.9 — Consistency premise from (Once), with trans&lt;</h2>
+<p class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ) &nbsp; [N(Kt) + trans<]</p>
+<pre>    The countermodel tree closes: valid in every transitive frame.
+</pre>
+<div class="proof">
+\begin{prooftree}
+\AxiomC{$[x : PQ \land FQ]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_1$}
+\UnaryInfC{$x : PQ$}
+\AxiomC{$[x : PQ \land FQ]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
+\UnaryInfC{$x : FQ$}
+\AxiomC{$x : \neg P(Q \land FQ)$}
+\AxiomC{$[s : Q]^{2}$}
+\AxiomC{$[s < x]^{2}$}
+\AxiomC{$[x < t]^{3}$}
+\AxiomC{$[t : Q]^{3}$}
+\AxiomC{$[s < t]^{4}$}
+\RightLabel{$\scriptstyle \mathrm{FI}$}
+\BinaryInfC{$s : FQ$}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$s : FQ$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}$}
+\BinaryInfC{$s : Q \land FQ$}
+\AxiomC{$[s < x]^{2}$}
+\RightLabel{$\scriptstyle \mathrm{PI}$}
+\BinaryInfC{$x : P(Q \land FQ)$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$x : \neg (PQ \land FQ)$}
+\end{prooftree}
+</div>
+<h2>A.9 — Same sequent in N(Kt) without trans&lt;</h2>
+<p class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ) &nbsp; [N(Kt)]</p>
+<pre>    Countermodel (Kt frame, no condition on <):
+      W = {s, x}
+      < = {s < x, x < s}
+      V(Q) = {s}
+</pre>
+<h2>A.5 — McTaggart’s derivation with ∧I<sub>TL</sub></h2>
+<p class="seq">b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kt) + ∧I_TL]</p>
+<pre>    Countermodel (Kt frame, no condition on <):
+      W = {b, c, d}
+      < = {b < c, d < b}
+      V(Q) = {b}
+</pre>
+<div class="proof">
+\begin{prooftree}
+\AxiomC{$b : \neg (PQ \land FQ)$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$b < c$}
+\RightLabel{$\scriptstyle \mathrm{PI}$}
+\BinaryInfC{$c : PQ$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$d < b$}
+\RightLabel{$\scriptstyle \mathrm{FI}$}
+\BinaryInfC{$d : FQ$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
+\BinaryInfC{$b : PQ \land FQ$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$b : \neg Q$}
+\end{prooftree}
+</div>
+<h2>A.6/A.7 — Without ∧I<sub>TL</sub>, in N(Kl): countermodel</h2>
+<p class="seq">b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kl)]</p>
+<pre>    Countermodel (strict linear order):
+      W = {b, c, d}
+      < = {b < c, d < b, d < c}
+      V(Q) = {b}
+</pre>
+<h2>A.9 — Fuller proof: (Once) at b, with Δ<sub>b</sub> as lemma</h2>
+<p class="seq">b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kt) + trans< + ∧I_TL]</p>
+<pre>    Countermodel (transitive frame):
+      W = {b, c, d}
+      < = {b < c, d < b, d < c}
+      V(Q) = {b}
+</pre>
+<p>$\Delta_{b}$ : derivation of $b : \neg (PQ \land FQ)$</p>
+<div class="proof">
+\begin{prooftree}
+\AxiomC{$[b : PQ \land FQ]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_1$}
+\UnaryInfC{$b : PQ$}
+\AxiomC{$[b : PQ \land FQ]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
+\UnaryInfC{$b : FQ$}
+\AxiomC{$b : \neg P(Q \land FQ)$}
+\AxiomC{$[s : Q]^{2}$}
+\AxiomC{$[s < b]^{2}$}
+\AxiomC{$[b < t]^{3}$}
+\AxiomC{$[t : Q]^{3}$}
+\AxiomC{$[s < t]^{4}$}
+\RightLabel{$\scriptstyle \mathrm{FI}$}
+\BinaryInfC{$s : FQ$}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$s : FQ$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}$}
+\BinaryInfC{$s : Q \land FQ$}
+\AxiomC{$[s < b]^{2}$}
+\RightLabel{$\scriptstyle \mathrm{PI}$}
+\BinaryInfC{$b : P(Q \land FQ)$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$b : \neg (PQ \land FQ)$}
+\end{prooftree}
+</div>
+<div class="proof">
+\begin{prooftree}
+\AxiomC{$\Delta_{b}$}
+\noLine
+\UnaryInfC{$b : \neg (PQ \land FQ)$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$b < c$}
+\RightLabel{$\scriptstyle \mathrm{PI}$}
+\BinaryInfC{$c : PQ$}
+\AxiomC{$[b : Q]^{1}$}
+\AxiomC{$d < b$}
+\RightLabel{$\scriptstyle \mathrm{FI}$}
+\BinaryInfC{$d : FQ$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
+\BinaryInfC{$b : PQ \land FQ$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$b : \neg Q$}
+\end{prooftree}
+</div>
+</body></html>

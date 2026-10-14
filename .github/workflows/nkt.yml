@@ -1,0 +1,14 @@
+name: nkt tests
+on:
+  push:
+    paths: ['nkt/**']
+  pull_request:
+    paths: ['nkt/**']
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swipl:9.2.9
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update && apt-get install -y make
+      - run: make -C nkt test
