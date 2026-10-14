@@ -782,7 +782,7 @@ conn_rule(G0, C, D, P) :-
     foldl([Mv, In, Out]>>conn_layer(Mv, S, T, G, In, PST-M2, PTS-M3, Out), MsRev, Peq, P).
 
 % one application of conn(From, To) transporting From : F, around Inner
-conn_layer(m(Fr, To, F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
+conn_layer(m(Fr, To, _F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
     (   uses_mark(Inner, N)
     ->  rename_mark(M2, N, PST, B2), rename_mark(M3, N, PTS, B3),
         (   Fr == S, To == T            % branches [T:F], [S<T], [T<S]
