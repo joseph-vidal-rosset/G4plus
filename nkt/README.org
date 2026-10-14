@@ -12,7 +12,11 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 2. if no countermodel: proof search in N(Kt), N(Kt) + trans<, or N(Kl);
 3. every proof is checked by an independent proof checker
    (rules, discharges, freshness of eigenlabels);
-4. output as a text tree and as bussproofs code (LaTeX and MathJax 3).
+4. output as a text tree and as bussproofs code (LaTeX and MathJax 3),
+   and in Fitch style: text, LaTeX for =fitch.sty= by Johan W. Klüwer
+   (the package used by G4+), and HTML for the web page. Eigenlabels of
+   GI, HI, PE, FE are flagged in a box (=\fw{c}=), as new variables are
+   in first-order logic.
 
 * Language and rules
 
@@ -40,7 +44,7 @@ atom cannot begin with an uppercase P, F, H or G.
 
 Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
 =lemma(S)=, =max_depth(N)= (30), =max_worlds(N)= (7), =latex(false)=,
-=tree(false)=, =trans_place(use)=.
+=tree(false)=, =fitch(false)=, =trans_place(use)=.
 
 By default every application of trans< is moved down the proof as far as
 its relational premises remain available, which is the placement of the
@@ -64,7 +68,8 @@ make demo     # rebuild demo/appendix-demo.html
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_checker.pl= — faulty proofs that must be rejected
 - =tests/test_golden.pl= — the bussproofs code of the published proofs
-  and the text of two countermodel trees must not change silently
+  the Fitch proofs and the text of two countermodel trees must not
+  change silently
 
 * Known limits
 
@@ -76,6 +81,10 @@ make demo     # rebuild demo/appendix-demo.html
 
 * Changelog
 
+- 0.4.1 (2026-10-14) — tense operators in bold in LaTeX, MathJax and
+  HTML output (=\mathbf{P}=, =\mathbf{F}=, =\mathbf{H}=, =\mathbf{G}=).
+- 0.4.0 (2026-10-14) — Fitch-style output (text, LaTeX with Klüwer's
+  fitch.sty, HTML), eigenlabels flagged.
 - 0.3.0 (2026-10-14) — countermodel tree displayed (text, HTML);
   trans< placed as low as possible by default, as in the article.
 - 0.2.0 (2026-10-14) — ∧, G and H primitive; GI, GE, HI, HE; trans<

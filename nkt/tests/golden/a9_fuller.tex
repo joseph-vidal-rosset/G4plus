@@ -1,23 +1,23 @@
 \begin{prooftree}
-\AxiomC{$[b : PQ \land FQ]^{1}$}
+\AxiomC{$[b : \mathbf{P}Q \land \mathbf{F}Q]^{1}$}
 \RightLabel{$\scriptstyle {\land}\mathrm{E}_1$}
-\UnaryInfC{$b : PQ$}
-\AxiomC{$[b : PQ \land FQ]^{1}$}
+\UnaryInfC{$b : \mathbf{P}Q$}
+\AxiomC{$[b : \mathbf{P}Q \land \mathbf{F}Q]^{1}$}
 \RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
-\UnaryInfC{$b : FQ$}
+\UnaryInfC{$b : \mathbf{F}Q$}
 \AxiomC{$[s < b]^{2}$}
 \AxiomC{$[b < t]^{3}$}
-\AxiomC{$b : \neg P(Q \land FQ)$}
+\AxiomC{$b : \neg \mathbf{P}(Q \land \mathbf{F}Q)$}
 \AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
-\BinaryInfC{$s : FQ$}
+\BinaryInfC{$s : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
-\BinaryInfC{$s : Q \land FQ$}
+\BinaryInfC{$s : Q \land \mathbf{F}Q$}
 \AxiomC{$[s < b]^{2}$}
 \RightLabel{$\scriptstyle \mathrm{PI}$}
-\BinaryInfC{$b : P(Q \land FQ)$}
+\BinaryInfC{$b : \mathbf{P}(Q \land \mathbf{F}Q)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
@@ -27,23 +27,23 @@
 \RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
-\UnaryInfC{$b : \neg (PQ \land FQ)$}
+\UnaryInfC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
 \end{prooftree}
 
 \begin{prooftree}
 \AxiomC{$\Delta_{b}$}
 \noLine
-\UnaryInfC{$b : \neg (PQ \land FQ)$}
+\UnaryInfC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$b < c$}
 \RightLabel{$\scriptstyle \mathrm{PI}$}
-\BinaryInfC{$c : PQ$}
+\BinaryInfC{$c : \mathbf{P}Q$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$d < b$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
-\BinaryInfC{$d : FQ$}
+\BinaryInfC{$d : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
-\BinaryInfC{$b : PQ \land FQ$}
+\BinaryInfC{$b : \mathbf{P}Q \land \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}

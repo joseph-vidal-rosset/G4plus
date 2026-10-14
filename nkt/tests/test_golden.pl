@@ -18,6 +18,15 @@ golden_case(four_g,          "⊢ x : GQ → GGQ", [trans]).
 golden_tree(a6_tree_kl, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 golden_tree(a9_tree_trans, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", trans).
 
+% golden Fitch proofs (LaTeX, fitch.sty by J. W. Klüwer)
+golden_fitch(a9_consistency_fitch, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
+golden_fitch(a5_mctaggart_fitch, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
+golden_fitch(four_g_fitch, "⊢ x : GQ → GGQ", [trans]).
+
+fitch_tex(S, O, T) :-
+    norm(O, O1), nkt_parse(S, Ps, C), nkt_prove(Ps, C, O1, P),
+    nkt_fitch_latex_string(Ps, P, T0), atom_string(T, T0).
+
 tree_text(S, F, T) :-
     nkt_parse(S, Ps, C), nkt_tree(Ps, C, F, 7, Tr),
     with_output_to(string(T0), nkt_tree_text(Tr)), atom_string(T, T0).
@@ -39,6 +48,11 @@ write_golden :-
              file_name_extension(B, _, F0), file_name_extension(B, txt, F),
              setup_call_cleanup(open(F, write, St, [encoding(utf8)]),
                                 write(St, T), close(St)),
+             format('wrote ~w~n', [F]) )),
+    forall(golden_fitch(N, S, O),
+           ( fitch_tex(S, O, T), golden_file(N, F),
+             setup_call_cleanup(open(F, write, St, [encoding(utf8)]),
+                                write(St, T), close(St)),
              format('wrote ~w~n', [F]) )).
 
 :- begin_tests(golden).
@@ -53,5 +67,10 @@ test(golden_tree, [forall(golden_tree(N, S, Fr)), true(T == G)]) :-
     golden_file(N, F0), file_name_extension(B, _, F0), file_name_extension(B, txt, F),
     read_file_to_string(F, G0, [encoding(utf8)]), atom_string(G, G0),
     tree_text(S, Fr, T).
+
+test(golden_fitch, [forall(golden_fitch(N, S, O)), true(T == G)]) :-
+    golden_file(N, F),
+    read_file_to_string(F, G0, [encoding(utf8)]), atom_string(G, G0),
+    fitch_tex(S, O, T).
 
 :- end_tests(golden).

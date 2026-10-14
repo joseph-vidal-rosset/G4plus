@@ -1,15 +1,15 @@
 \begin{prooftree}
-\AxiomC{$b : \neg (PQ \land FQ)$}
+\AxiomC{$b : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$b < c$}
 \RightLabel{$\scriptstyle \mathrm{PI}$}
-\BinaryInfC{$c : PQ$}
+\BinaryInfC{$c : \mathbf{P}Q$}
 \AxiomC{$[b : Q]^{1}$}
 \AxiomC{$d < b$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
-\BinaryInfC{$d : FQ$}
+\BinaryInfC{$d : \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}_{TL}$}
-\BinaryInfC{$b : PQ \land FQ$}
+\BinaryInfC{$b : \mathbf{P}Q \land \mathbf{F}Q$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}

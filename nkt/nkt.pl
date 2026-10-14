@@ -45,6 +45,7 @@
 %   max_worlds(N) countermodel size bound (default 7)
 %   latex(false) do not print bussproofs code
 %   tree(false)  do not print the countermodel tree
+%   fitch(false) do not print the Fitch-style proof (fitch.sty, J. W. Klüwer)
 %   trans_place(use)  keep trans< where it is used (default: as low as
 %                possible, as in the appendix of the JHAP article)
 %
@@ -58,6 +59,8 @@
                  nkt_prove/4,
                  nkt_check/3,
                  nkt_tree/5, nkt_tree_text/1,
+                 nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
+                 nkt_fitch_latex_string/3, nkt_fitch_html_string/3,
                  nkt_text/1, nkt_latex/1, nkt_latex_string/2,
                  nkt_fmt/3,
                  nkt_html/2
@@ -68,7 +71,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.3.0').
+nkt_version('0.4.1').
 
 % =========================================================================
 % 1. FORMULAS
@@ -218,13 +221,17 @@ fmt_f(M, imp(A, bot), _, S) :- !,
 fmt_f(M, imp(A, B), Ctx, S) :- !,
     fmt_f(M, A, 2, SA), fmt_f(M, B, 1, SB), sym(M, imp, Op),
     atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 1, S0, S).
-fmt_f(M, p(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('P', SA, S).
-fmt_f(M, f(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('F', SA, S).
-fmt_f(M, g(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('G', SA, S).
-fmt_f(M, h(A), _, S) :- !, fmt_f(M, A, 3, SA), atom_concat('H', SA, S).
+fmt_f(M, p(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'P', O), atom_concat(O, SA, S).
+fmt_f(M, f(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'F', O), atom_concat(O, SA, S).
+fmt_f(M, g(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'G', O), atom_concat(O, SA, S).
+fmt_f(M, h(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'H', O), atom_concat(O, SA, S).
 fmt_f(M, bot, _, S) :- !, sym(M, bot, S).
 fmt_f(latex, at(A), _, S) :- !, latex_escape(A, S).
 fmt_f(_, at(A), _, A).
+
+% tense operators: bold in LaTeX (\mathbf{P}Q), plain in text
+tense_op(latex, X, O) :- !, format(atom(O), '\\mathbf{~w}', [X]).
+tense_op(_, X, X).
 
 paren(Ctx, Prec, S0, S) :-
     (   Ctx > Prec -> atomic_list_concat(['(', S0, ')'], S) ; S = S0 ).
@@ -1049,6 +1056,222 @@ infc(4, 'QuaternaryInfC').
 infc(5, 'QuinaryInfC').
 
 % =========================================================================
+% 8a. FITCH STYLE (Klüwer's fitch.sty, as in G4+)
+% =========================================================================
+% A proof tree is linearized into numbered lines. Subproofs are opened
+% for the rules that discharge assumptions: →I, ⊥E (with discharge),
+% GI, HI (hypothesis b < c, eigenlabel c flagged \fw{c}), PE, FE (two
+% hypotheses c : A and c < b / b < c, c flagged), trans< and conn<.
+% A formula already available in scope is not derived again.
+%
+% Line: fl(Num, Depth, Role, Item, Flag, Just)
+%   Role = plain | hyp | hyp_first | hyp_mid | hyp_last
+%   Flag = none | Label         Just = pr | as | j(Rule, Refs)
+%   Refs: line numbers N or ranges I-J
+
+nkt_fitch_lines(Prems, Proof, Lines) :-
+    length(Prems, NP),
+    numlist_roles(NP, Roles),
+    foldl(fl_premise, Prems, Roles, s(1, [], [])-[], S1-_),
+    S1 = s(_, _, Ctx),
+    fl_proof(Proof, Ctx, 1, S1, s(_, Rev, _), _),
+    reverse(Rev, Lines).
+
+numlist_roles(0, []) :- !.
+numlist_roles(1, [hyp]) :- !.
+numlist_roles(N, [hyp_first|Rs]) :- N1 is N - 2, length(M, N1), maplist(=(hyp_mid), M), append(M, [hyp_last], Rs).
+
+fl_premise(C, Role, S0-_, S-_) :-
+    fl_emit(1, Role, C, none, pr, S0, S1, N),
+    S1 = s(Nx, Rev, Ctx), S = s(Nx, Rev, [av(C, N)|Ctx]).
+
+% state: s(NextNumber, ReversedLines, Ctx-at-top)  (Ctx passed separately below)
+fl_emit(D, Role, Item, Flag, Just, s(N, Rev, X), s(N1, [fl(N, D, Role, Item, Flag, Just)|Rev], X), N) :-
+    N1 is N + 1.
+
+fl_proof(P, Ctx, _, S, S, L) :-
+    concl(P, C), memberchk(av(C, L), Ctx), !.
+fl_proof(lemma(_, _, P), Ctx, D, S0, S, L) :- !,
+    fl_proof(P, Ctx, D, S0, S, L).
+fl_proof(prem(C), _, D, S0, S, L) :- !,          % premise not listed: show it
+    fl_emit(D, plain, C, none, pr, S0, S, L).
+fl_proof(asm(C, _), _, D, S0, S, L) :- !,
+    fl_emit(D, plain, C, none, as, S0, S, L).
+fl_proof(rule(R, C, Ps, Ms), Ctx, D, S0, S, L) :-
+    fl_rule(R, C, Ps, Ms, Ctx, D, S0, S1, Refs),
+    fl_emit(D, plain, C, none, j(R, Refs), S1, S, L).
+
+% rules with a subproof
+fl_rule(impI, lf(L, imp(A, _)), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
+    fl_sub([lf(L, A)-none], Sub, Ctx, D, S0, S, I-J).
+fl_rule(botE, lf(L, A), [Sub], [_], Ctx, D, S0, S, [I-J]) :- !,
+    fl_sub([lf(L, imp(A, bot))-none], Sub, Ctx, D, S0, S, I-J).
+fl_rule(gI(X), lf(L, _), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
+    fl_sub([rel(L, X)-X], Sub, Ctx, D, S0, S, I-J).
+fl_rule(hI(X), lf(L, _), [Sub], _, Ctx, D, S0, S, [I-J]) :- !,
+    fl_sub([rel(X, L)-X], Sub, Ctx, D, S0, S, I-J).
+fl_rule(pE(X), _, [Maj, Sub], _, Ctx, D, S0, S, [K, I-J]) :- !,
+    fl_proof(Maj, Ctx, D, S0, S1, K),
+    concl(Maj, lf(B, p(A))),
+    fl_sub([lf(X, A)-X, rel(X, B)-none], Sub, Ctx, D, S1, S, I-J).
+fl_rule(fE(X), _, [Maj, Sub], _, Ctx, D, S0, S, [K, I-J]) :- !,
+    fl_proof(Maj, Ctx, D, S0, S1, K),
+    concl(Maj, lf(B, f(A))),
+    fl_sub([lf(X, A)-X, rel(B, X)-none], Sub, Ctx, D, S1, S, I-J).
+fl_rule(trans, _, [R1, R2, Sub], _, Ctx, D, S0, S, [K1, K2, I-J]) :- !,
+    fl_proof(R1, Ctx, D, S0, S1, K1),
+    fl_proof(R2, Ctx, D, S1, S2, K2),
+    concl(R1, rel(A, _)), concl(R2, rel(_, C)),
+    fl_sub([rel(A, C)-none], Sub, Ctx, D, S2, S, I-J).
+fl_rule(conn(A, B), _, [PB, P1, P2, P3], _, Ctx, D, S0, S, [K, I1-J1, I2-J2, I3-J3]) :- !,
+    fl_proof(PB, Ctx, D, S0, S1, K),
+    concl(PB, lf(A, BF)),
+    fl_sub([lf(B, BF)-none], P1, Ctx, D, S1, S2, I1-J1),
+    fl_sub([rel(A, B)-none], P2, Ctx, D, S2, S3, I2-J2),
+    fl_sub([rel(B, A)-none], P3, Ctx, D, S3, S, I3-J3).
+% rules without discharge
+fl_rule(_, _, Ps, _, Ctx, D, S0, S, Refs) :-
+    fl_prems(Ps, Ctx, D, S0, S, Refs).
+
+fl_prems([], _, _, S, S, []).
+fl_prems([P|Ps], Ctx, D, S0, S, [L|Ls]) :-
+    fl_proof(P, Ctx, D, S0, S1, L),
+    fl_prems(Ps, Ctx, D, S1, S, Ls).
+
+% open a subproof with hypotheses Hs (Item-Flag), derive Sub inside it
+fl_sub(Hs, Sub, Ctx, D, S0, S, I-J) :-
+    D1 is D + 1,
+    length(Hs, NH), numlist_roles(NH, Roles),
+    fl_hyps(Hs, Roles, D1, S0, S1, Ctx, Ctx1, Ns),
+    Ns = [I|_],
+    fl_proof(Sub, Ctx1, D1, S1, S2, K),
+    (   K >= I -> J = K, S = S2
+    ;   concl(Sub, C), fl_emit(D1, plain, C, none, j(reit, [K]), S2, S, J)
+    ).
+
+fl_hyps([], [], _, S, S, Ctx, Ctx, []).
+fl_hyps([H-F|Hs], [R|Rs], D, S0, S, Ctx0, Ctx, [N|Ns]) :-
+    fl_emit(D, R, H, F, as, S0, S1, N),
+    fl_hyps(Hs, Rs, D, S1, S, [av(H, N)|Ctx0], Ctx, Ns).
+
+% ---- justifications ------------------------------------------------------
+
+fitch_rule(latex, impI, '$ \\to I $').
+fitch_rule(latex, impE, '$ \\to E $').
+fitch_rule(latex, botE, '$ \\bot E $').
+fitch_rule(latex, andI, '$ \\land I $').
+fitch_rule(latex, andI_TL, '$ \\land I_{TL} $').
+fitch_rule(latex, andE1, '$ \\land E $').
+fitch_rule(latex, andE2, '$ \\land E $').
+fitch_rule(latex, reit, 'R').
+fitch_rule(latex, trans, 'trans$_<$').
+fitch_rule(latex, conn(_, _), 'conn$_<$').
+fitch_rule(text, impI, '→I').
+fitch_rule(text, impE, '→E').
+fitch_rule(text, botE, '⊥E').
+fitch_rule(text, andI, '∧I').
+fitch_rule(text, andI_TL, '∧I_TL').
+fitch_rule(text, andE1, '∧E').
+fitch_rule(text, andE2, '∧E').
+fitch_rule(text, reit, 'R').
+fitch_rule(text, trans, 'trans<').
+fitch_rule(text, conn(_, _), 'conn<').
+fitch_rule(_, pI, 'PI').
+fitch_rule(_, fI, 'FI').
+fitch_rule(_, pE(_), 'PE').
+fitch_rule(_, fE(_), 'FE').
+fitch_rule(_, gI(_), 'GI').
+fitch_rule(_, hI(_), 'HI').
+fitch_rule(_, gE, 'GE').
+fitch_rule(_, hE, 'HE').
+
+fitch_just(_, pr, 'PR') :- !.
+fitch_just(_, as, 'AS') :- !.
+fitch_just(M, j(R, Refs), S) :-
+    fitch_rule(M, R, RN),
+    maplist([X, T]>>( X = I-J -> format(atom(T), '~w-~w', [I, J]) ; T = X ), Refs, Ts),
+    atomic_list_concat(Ts, ',', RS),
+    format(atom(S), '~w ~w', [RN, RS]).
+
+% ---- LaTeX (fitch.sty by J. W. Klüwer) -----------------------------------
+
+nkt_fitch_latex(Prems, Proof) :-
+    nkt_fitch_lines(Prems, Proof, Lines),
+    writeln('\\begin{fitch}'),
+    forall(member(L, Lines), fitch_latex_line(L)),
+    writeln('\\end{fitch}').
+
+nkt_fitch_latex_string(Prems, Proof, S) :-
+    with_output_to(string(S), nkt_fitch_latex(Prems, Proof)).
+
+fitch_latex_line(fl(_, D, Role, Item, Flag, Just)) :-
+    fitch_prefix(D, Role, Pre),
+    fmt_item(latex, Item, IS),
+    (   Flag == none -> FS = '' ; latex_escape(Flag, FE), format(atom(FS), '\\fw{~w}\\, ', [FE]) ),
+    fitch_just(latex, Just, JS),
+    format('~w~w~w & ~w\\\\~n', [Pre, FS, IS, JS]).
+
+fitch_prefix(D, Role, Pre) :-
+    (   Role == plain -> K = D ; K is D - 1 ),
+    length(L, K), maplist(=('\\fa '), L), atomic_list_concat(L, P0),
+    role_cmd(Role, C), atom_concat(P0, C, Pre).
+
+role_cmd(plain, '').
+role_cmd(hyp, '\\fh ').
+role_cmd(hyp_first, '\\fb ').
+role_cmd(hyp_mid, '\\fa ').
+role_cmd(hyp_last, '\\fj ').
+
+% ---- HTML (for the web page: MathJax has no fitch.sty) ---------------------
+
+nkt_fitch_html_string(Prems, Proof, S) :-
+    nkt_fitch_lines(Prems, Proof, Lines),
+    foldl([fl(_, D, _, I, Fg, _), W0, W1]>>( fmt_item(text, I, T), atom_length(T, TL),
+                                              ( Fg == none -> FW = 0 ; FW = 2 ),
+                                              W1 is max(W0, D + 0.62 * TL + FW) ), Lines, 0, Wmax),
+    Col is ceiling(Wmax + 6),
+    with_output_to(string(S),
+        ( format('<div class="fitch" style="--jcol:~wem">~n', [Col]),
+          forall(member(L, Lines), fitch_html_line(L)),
+          writeln('</div>') )).
+
+fitch_html_line(fl(N, D, Role, Item, Flag, Just)) :-
+    (   Role == plain -> K = D ; K is D - 1 ),
+    length(B, K), maplist(=('<span class="fb"></span>'), B), atomic_list_concat(B, Bars),
+    (   memberchk(Role, [hyp, hyp_last]) -> Cls = 'ff fhyp'
+    ;   Role == plain -> Cls = 'ff'
+    ;   Cls = 'ff fh0'
+    ),
+    fmt_item(latex, Item, IS),
+    (   Flag == none -> FS = '' ; format(atom(FS), '<span class="fw">$~w$</span> ', [Flag]) ),
+    fitch_just(text, Just, JS),
+    (   Role == plain -> Open = '' ; Open = '<span class="fb"></span>' ),
+    format('<div class="fl"><span class="fn">~w</span>~w~w<span class="~w">~w$~w$</span><span class="fj">~w</span></div>~n',
+           [N, Bars, Open, Cls, FS, IS, JS]).
+
+% ---- text ----------------------------------------------------------------
+
+nkt_fitch_text(Prems, Proof) :-
+    nkt_fitch_lines(Prems, Proof, Lines),
+    forall(member(L, Lines), fitch_text_line(L)).
+
+fitch_text_line(fl(N, D, Role, Item, Flag, Just)) :-
+    length(B, D), maplist(=('│ '), B), atomic_list_concat(B, Bars),
+    fmt_item(text, Item, IS),
+    (   Flag == none -> FS = '' ; format(atom(FS), '[~w] ', [Flag]) ),
+    fitch_just(text, Just, JS),
+    format(atom(Body), '~w~w~w', [Bars, FS, IS]),
+    pad_right(Body, 40, BodyP),
+    format('~t~w~6|  ~w~w~n', [N, BodyP, JS]),
+    (   memberchk(Role, [hyp, hyp_last])
+    ->  D1 is D - 1, length(B1, D1), maplist(=('│ '), B1), atomic_list_concat(B1, Bars1),
+        atom_length(IS, W0), W is max(8, min(W0 + 2, 30)),
+        length(Ds, W), maplist(=('─'), Ds), atomic_list_concat(Ds, Dash),
+        format('        ~w├~w~n', [Bars1, Dash])
+    ;   true
+    ).
+
+% =========================================================================
 % 8b. THE COUNTERMODEL TREE ITSELF (for display)
 % =========================================================================
 % nkt_tree(+Prems, +Concl, +Frame, +MaxW, -Tree)
@@ -1305,8 +1528,14 @@ nkt(S, Opts0, result(CM, Proof)) :-
             ->  format('    Proof found and checked.~n~n'),
                 print_lemmas(P, Opts),
                 nkt_text(P), nl,
+                (   option(fitch(false), Opts) -> true
+                ;   format('    Fitch style:~n~n'), nkt_fitch_text(Prems, P), nl
+                ),
                 (   option(latex(false), Opts) -> true
-                ;   nkt_latex(P), nl
+                ;   nkt_latex(P), nl,
+                    (   option(fitch(false), Opts) -> true
+                    ;   nkt_fitch_latex(Prems, P), nl
+                    )
                 ),
                 Proof = P
             ;   format('    Proof found but REJECTED by the checker.~n'),
@@ -1390,7 +1619,7 @@ html_page(S, Entries) :-
     format(S, '<title>N(Kt) proofs</title>~n', []),
     format(S, '<script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>~n', []),
     format(S, '<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>~n', []),
-    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:\"DejaVu Sans Mono\",Menlo,Consolas,monospace}</style>~n', []),
+    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}.fitch{font-size:.95em;margin:.6em 0 1em}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:\"DejaVu Sans Mono\",Menlo,Consolas,monospace}</style>~n', []),
     format(S, '</head><body>~n<h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>~n', []),
     forall(member(E, Entries), html_entry(S, E)),
     format(S, '</body></html>~n', []).
@@ -1419,6 +1648,8 @@ html_entry(S, entry(Title, Seq, Opts0)) :-
                  nkt_latex_string(PL, LS),
                  format(S, '<div class="proof">~n~w</div>~n', [LS]) )),
         nkt_latex_string(P, PS),
-        format(S, '<div class="proof">~n~w</div>~n', [PS])
+        format(S, '<div class="proof">~n~w</div>~n', [PS]),
+        nkt_fitch_html_string(Prems, P, FS),
+        format(S, '<details><summary>Fitch style</summary>~n~w</details>~n', [FS])
     ;   true
     ).

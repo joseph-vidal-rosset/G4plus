@@ -1,0 +1,11 @@
+\begin{fitch}
+\fb b : \neg (\mathbf{P}Q \land \mathbf{F}Q) & PR\\
+\fa d < b & PR\\
+\fj b < c & PR\\
+\fa \fh b : Q & AS\\
+\fa \fa c : \mathbf{P}Q & PI 4,3\\
+\fa \fa d : \mathbf{F}Q & FI 4,2\\
+\fa \fa b : \mathbf{P}Q \land \mathbf{F}Q & $ \land I_{TL} $ 5,6\\
+\fa \fa b : \bot  & $ \to E $ 1,7\\
+\fa b : \neg Q & $ \to I $ 4-8\\
+\end{fitch}
