@@ -29,7 +29,8 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
   ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2), trans< and conn< (fig. 4.3).
 - Option =tl=: McTaggart's unsound rule ∧I_TL (for the JHAP article).
 
-Syntax: Unicode (=¬ ∧ ∨ → ⊥ ⊢=) or ASCII (=~ & | -> # |-=).
+Syntax: Unicode (=¬ ∧ ∨ → ⊥ ⊢=) or ASCII (=~ & | => # |-=, as G4+;
+=->= is also accepted).
 =P F H G= are the tense operators (=PQ=, =GPQ=, =P(Q ∧ FQ)=), so an
 atom cannot begin with an uppercase P, F, H or G.
 
@@ -145,6 +146,7 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.7.2 (2026-10-14) — ASCII output writes the conditional =>=, as G4+.
 - 0.7.1 (2026-10-14) — rule labels PI, FI, PE, FE, GI, GE, HI, HE with
   the tense operator in bold, as in the formulas (tree and Fitch).
 - 0.7.0 (2026-10-14) — output as G4+ by default: ASCII text and raw

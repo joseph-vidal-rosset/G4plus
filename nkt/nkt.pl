@@ -30,7 +30,7 @@
 % Input syntax (string):
 %   "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)"
 %   "b : ¬(PQ ∧ FQ), d < b, b < c |- b : ~Q"
-%   ASCII: ~ & | -> => # |-     Unicode: ¬ ∧ ∨ → ⊥ ⊢ ≺
+%   ASCII: ~ & | => # |- (-> also accepted)     Unicode: ¬ ∧ ∨ → ⊥ ⊢ ≺
 %   P, F, H, G are the tense operators: PQ, FQ, P(Q ∧ FQ), GPQ, H¬Q ...
 %   (an atom therefore cannot begin with an uppercase P, F, H or G)
 %
@@ -90,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.7.1').
+nkt_version('0.7.2').
 
 % =========================================================================
 % 1. FORMULAS
@@ -228,7 +228,7 @@ sym(text, imp, ' → ').
 sym(text, bot, '⊥').
 sym(ascii, neg, '~').
 sym(ascii, and, ' & ').
-sym(ascii, imp, ' -> ').
+sym(ascii, imp, ' => ').
 sym(ascii, bot, '#').
 sym(latex, neg, '\\neg ').
 sym(latex, and, ' \\land ').
@@ -1633,7 +1633,7 @@ just_refs(j(R0, Is), M, T) :-
 
 asciify(A, B) :-
     atom_chars(A, Cs),
-    foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '->', A1)
+    foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '=>', A1)
                        ; C == '∧' -> atom_concat(A0, '&', A1)
                        ; atom_concat(A0, C, A1) ), Cs, '', B).
 
