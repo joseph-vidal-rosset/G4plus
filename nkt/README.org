@@ -6,8 +6,9 @@
 =nkt.pl= is a SWI-Prolog module for the labeled natural deduction systems
 N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 
-1. countermodel search by labeled trees (Copeland-style); every
-   countermodel is checked by an independent model checker;
+1. countermodel search by labeled trees (Copeland-style); the tree is
+   displayed (numbered lines, justifications, closed and open branches)
+   and every countermodel is checked by an independent model checker;
 2. if no countermodel: proof search in N(Kt), N(Kt) + trans<, or N(Kl);
 3. every proof is checked by an independent proof checker
    (rules, discharges, freshness of eigenlabels);
@@ -38,13 +39,23 @@ atom cannot begin with an uppercase P, F, H or G.
 #+end_src
 
 Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
-=lemma(S)=, =max_depth(N)= (30), =max_worlds(N)= (7), =latex(false)=.
+=lemma(S)=, =max_depth(N)= (30), =max_worlds(N)= (7), =latex(false)=,
+=tree(false)=, =trans_place(use)=.
+
+By default every application of trans< is moved down the proof as far as
+its relational premises remain available, which is the placement of the
+appendix of the JHAP article; =trans_place(use)= keeps it where it is used.
+
+In the countermodel tree, =T b : φ= says that φ is true at b and
+=F b : φ= that it is false; each line gives its rule and the lines it
+comes from. A branch closes (×) on =T b : φ= and =F b : φ=, on =T b : ⊥=,
+or (in Kl) on =b < b=; an open branch (○) yields the countermodel.
 
 * Tests
 
 #+begin_src sh
-make test     # 46 plunit tests
-make golden   # regenerate tests/golden/*.tex after a deliberate change
+make test     # plunit tests
+make golden   # regenerate tests/golden/ after a deliberate change
 make demo     # rebuild demo/appendix-demo.html
 #+end_src
 
@@ -53,7 +64,7 @@ make demo     # rebuild demo/appendix-demo.html
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_checker.pl= — faulty proofs that must be rejected
 - =tests/test_golden.pl= — the bussproofs code of the published proofs
-  must not change silently
+  and the text of two countermodel trees must not change silently
 
 * Known limits
 
@@ -65,6 +76,8 @@ make demo     # rebuild demo/appendix-demo.html
 
 * Changelog
 
+- 0.3.0 (2026-10-14) — countermodel tree displayed (text, HTML);
+  trans< placed as low as possible by default, as in the article.
 - 0.2.0 (2026-10-14) — ∧, G and H primitive; GI, GE, HI, HE; trans<
   usable anywhere in a proof.
 - 0.1.0 (2026-10-14) — first prototype: P and F only, ∧ defined.

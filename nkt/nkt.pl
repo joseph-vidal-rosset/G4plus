@@ -44,6 +44,9 @@
 %   max_depth(N) proof-search depth bound (default 30)
 %   max_worlds(N) countermodel size bound (default 7)
 %   latex(false) do not print bussproofs code
+%   tree(false)  do not print the countermodel tree
+%   trans_place(use)  keep trans< where it is used (default: as low as
+%                possible, as in the appendix of the JHAP article)
 %
 % Author: Joseph Vidal-Rosset, with Claude (prototype, October 2026)
 % =========================================================================
@@ -54,6 +57,7 @@
                  nkt_countermodel/5,
                  nkt_prove/4,
                  nkt_check/3,
+                 nkt_tree/5, nkt_tree_text/1,
                  nkt_text/1, nkt_latex/1, nkt_latex_string/2,
                  nkt_fmt/3,
                  nkt_html/2
@@ -64,7 +68,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.2.0').
+nkt_version('0.3.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -458,7 +462,11 @@ nkt_prove(Prems, Concl, Opts, Proof) :-
     add_lemmas(Opts, Prems, C0, C1),
     between(1, Max, D),
     prove(Concl, C1, D, P0), !,
-    clean_proof(P0, Proof).
+    clean_proof(P0, P1),
+    (   option(trans_place(use), Opts, low) == use
+    ->  Proof = P1
+    ;   lower_trans(P1, P2), clean_proof(P2, Proof)
+    ).
 
 ctx_init(Prems, Opts, C) :-
     foldl(add_prem, Prems, c([], [], [], [], Opts), C).
@@ -718,6 +726,68 @@ conn_rule(G0, C, D, rule(conn(A, B), G, [PB, P1, P2, P3], [N])) :-
 % 6. POST-PROCESSING: drop vacuous marks, renumber marks from the root
 % =========================================================================
 
+% -------------------------------------------------------------------------
+% lower_trans(+Proof, -Proof1): every application of trans< is moved down
+% the proof as far as its two relational premises remain available, i.e.
+% until the rule that discharges one of them (or the root). This is the
+% placement used in the appendix of the JHAP article (trans< just above
+% the FE that discharges x < t). Two applications that discharge the same
+% relation and meet on the way down are merged.
+
+lower_trans(P, P1) :-
+    float_trans(P, Ws, Core),
+    wrap_ws(Ws, Core, P1).
+
+float_trans(prem(C), [], prem(C)).
+float_trans(asm(C, N), [], asm(C, N)).
+float_trans(lemma(Nm, C, P), [], lemma(Nm, C, P)).
+float_trans(rule(trans, _, [R1, R2, Sub], [N]), [tw(R1, R2, N)|Ws], Core) :- !,
+    float_trans(Sub, Ws, Core).
+float_trans(rule(trans, _, [_, _, Sub], []), Ws, Core) :- !,
+    float_trans(Sub, Ws, Core).
+float_trans(rule(R, C, Ps, Ms), Pass, Node) :-
+    maplist(float_prem(Ms), Ps, Ps1, Passes),
+    append(Passes, Pass0),
+    merge_ws(Pass0, Pass, Renames),
+    foldl(rename_mark_pair, Renames, rule(R, C, Ps1, Ms), Node).
+
+float_prem(Ms, P, P1, Pass) :-
+    float_trans(P, Ws, Core),
+    split_ws(Ws, Ms, Blocked, Pass),
+    wrap_ws(Blocked, Core, P1).
+
+% a wrapper is blocked here if one of its premises is discharged by this
+% rule, or depends on a blocked wrapper
+split_ws([], _, [], []).
+split_ws([W|Ws], B, Bl, Pa) :-
+    W = tw(R1, R2, N),
+    (   ( leaf_mark(R1, M) , memberchk(M, B) ; leaf_mark(R2, M), memberchk(M, B) )
+    ->  Bl = [W|Bl1], split_ws(Ws, [N|B], Bl1, Pa)
+    ;   Pa = [W|Pa1], split_ws(Ws, B, Bl, Pa1)
+    ).
+
+leaf_mark(asm(_, M), M).
+
+wrap_ws([], C, C).
+wrap_ws([tw(R1, R2, N)|Ws], Core, rule(trans, Concl, [R1, R2, Inner], [N])) :-
+    wrap_ws(Ws, Core, Inner), concl(Inner, Concl).
+
+merge_ws([], [], []).
+merge_ws([W|Ws], Out, Ren) :-
+    W = tw(R1, R2, N),
+    concl(R1, rel(A, _)), concl(R2, rel(_, C)),
+    partition([tw(S1, S2, _)]>>( concl(S1, rel(A, _)), concl(S2, rel(_, C)) ), Ws, Same, Rest),
+    findall(N2-N, member(tw(_, _, N2), Same), Ren1),
+    merge_ws(Rest, Out1, Ren2),
+    Out = [W|Out1], append(Ren1, Ren2, Ren).
+
+rename_mark_pair(Old-New, P0, P) :- rename_mark(Old, New, P0, P).
+
+rename_mark(O, N, asm(C, M), asm(C, M1)) :- !, ( M == O -> M1 = N ; M1 = M ).
+rename_mark(O, N, rule(R, C, Ps, Ms), rule(R, C, Ps1, Ms)) :- !,
+    maplist(rename_mark(O, N), Ps, Ps1).
+rename_mark(_, _, P, P).
+
 uses_mark(asm(_, N), M) :- N == M, !.
 uses_mark(rule(_, _, Ps, _), M) :- member(P, Ps), uses_mark(P, M), !.
 
@@ -923,7 +993,7 @@ normalize_block(Lines, Out) :-
     maplist([L, L1]>>pad_right(L, W, L1), Lines, Out).
 
 pad_right(S, W, S1) :-
-    atom_length(S, N), K is W - N,
+    atom_length(S, N), K is max(1, W - N),
     length(Sp, K), maplist(=(' '), Sp), atomic_list_concat(Sp, P),
     atom_concat(S, P, S1).
 
@@ -979,6 +1049,226 @@ infc(4, 'QuaternaryInfC').
 infc(5, 'QuinaryInfC').
 
 % =========================================================================
+% 8b. THE COUNTERMODEL TREE ITSELF (for display)
+% =========================================================================
+% nkt_tree(+Prems, +Concl, +Frame, +MaxW, -Tree)
+% Builds the labeled tree with the same rules as the countermodel search,
+% but keeps every branch of the branching rules (T→, F∧, connectedness).
+% For an existential formula (true P/F, false H/G) the first witness
+% choice is shown that leaves an open branch (or the first one if all
+% close), so the open branch shown is the one the countermodel comes from.
+%
+% Tree = t(Lines, Tail)
+%   Lines = [ln(Item, Just)]       Item = tt(L,F) | ff(L,F) | r(A,B) | eq(Y,X)
+%   Tail  = open | cut | closed(Just) | split([Tree, ...])
+%   Just  = j(Rule, ReferencedItems)
+
+nkt_tree(Prems, Concl, Frame, MaxW, t(Init, Tail)) :-
+    findall(L, (member(X, [Concl|Prems]), item_label(X, L)), Ls0), sort(Ls0, Labels),
+    length(Labels, N0),
+    findall(ln(I, j(premise, [])),
+            ( member(P, Prems), ( P = lf(L, F) -> I = tt(L, F) ; P = rel(A, B), I = r(A, B) ) ),
+            Init0),
+    Concl = lf(CL, CF),
+    append(Init0, [ln(ff(CL, CF), j(conclusion, []))], Init),
+    findall(tt(L, F), member(lf(L, F), Prems), T0),
+    sort([ff(CL, CF)|T0], Sig0),
+    findall(A-B, member(rel(A, B), Prems), R0), sort(R0, Rel0),
+    Max is max(MaxW, N0),
+    tr_iterate(N0, Max, Frame, ts(Sig0, Rel0, Labels, []), Tail).
+
+tr_iterate(K, Max, Frame, S, Tail) :-
+    nb_setval(nkt_tcut, false),
+    tr_build(Frame, K, S, t(Ls, T0)),
+    Tree = t(Ls, T0),
+    (   ( tr_has_open(Tree) ; nb_getval(nkt_tcut, false) ; K >= Max )
+    ->  Tail = split1(Tree)
+    ;   K1 is K + 1, tr_iterate(K1, Max, Frame, S, Tail)
+    ).
+
+tr_has_open(t(_, open)) :- !.
+tr_has_open(t(_, split(Ts))) :- member(T, Ts), tr_has_open(T), !.
+tr_has_open(t(_, split1(T))) :- tr_has_open(T).
+
+% one step: closure, deterministic rule, branching rule, witness, or open
+tr_build(Frame, _, ts(Sig, Rel, _, _), t([], closed(J))) :-
+    tr_closed(Frame, Sig, Rel, J), !.
+tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), t([ln(I, J)|Lines], Tail)) :-
+    tr_det(Frame, Sig, Rel, I, J), !,
+    tr_add(I, Sig, Rel, Sig1, Rel1),
+    tr_build(Frame, K, ts(Sig1, Rel1, Ls, Eqs), t(Lines, Tail)).
+tr_build(kl, K, ts(Sig, Rel, Ls, Eqs), t([], split([T1, T2, T3]))) :-
+    member(X, Ls), member(Y, Ls), X @< Y,
+    \+ memberchk(X-Y, Rel), \+ memberchk(Y-X, Rel), !,
+    J = j(conn, []),
+    tr_branch(kl, K, ts(Sig, Rel, Ls, Eqs), r(X, Y), J, T1),
+    tr_branch(kl, K, ts(Sig, Rel, Ls, Eqs), r(Y, X), J, T2),
+    cm_merge(Y, X, st(Sig, Rel, Ls, Eqs), st(Sig3, Rel3, Ls3, Eqs3)),
+    tr_build(kl, K, ts(Sig3, Rel3, Ls3, Eqs3), t(L3, Tl3)),
+    T3 = t([ln(eq(Y, X), J)|L3], Tl3).
+tr_build(Frame, K, S, t([], split([T1, T2]))) :-
+    S = ts(Sig, _, _, _),
+    (   member(tt(L, imp(A, B)), Sig),
+        \+ memberchk(ff(L, A), Sig), \+ memberchk(tt(L, B), Sig)
+    ->  J = j('T→', [tt(L, imp(A, B))]), I1 = ff(L, A), I2 = tt(L, B)
+    ;   member(ff(L, and(A, B)), Sig),
+        \+ memberchk(ff(L, A), Sig), \+ memberchk(ff(L, B), Sig)
+    ->  J = j('F∧', [ff(L, and(A, B))]), I1 = ff(L, A), I2 = ff(L, B)
+    ), !,
+    tr_branch(Frame, K, S, I1, J, T1),
+    tr_branch(Frame, K, S, I2, J, T2).
+tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), Tree) :-
+    member(S, Sig), wit(S, Dir, L, Y, SY),
+    \+ ( member(Y, Ls), related(Dir, Y, L, Rel), memberchk(SY, Sig) ), !,
+    wit_rule(S, RN),
+    findall(Opt, tr_wit_option(Frame, K, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), Opt), Opts),
+    (   Opts == []
+    ->  Tree = t([], cut)
+    ;   tr_pick(Frame, K, Opts, Tree)
+    ).
+tr_build(_, _, _, t([], open)).
+
+tr_branch(Frame, K, ts(Sig, Rel, Ls, Eqs), I, J, t([ln(I, J)|Lines], Tail)) :-
+    tr_add(I, Sig, Rel, Sig1, Rel1),
+    tr_build(Frame, K, ts(Sig1, Rel1, Ls, Eqs), t(Lines, Tail)).
+
+tr_add(r(A, B), Sig, Rel, Sig, Rel1) :- !, ord_add_element(Rel, A-B, Rel1).
+tr_add(I, Sig, Rel, Sig1, Rel) :- ord_add_element(Sig, I, Sig1).
+
+% witness options, in the order of the countermodel search
+tr_wit_option(_, K, Dir, L, S, RN, C-SY, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig1, Rel1, Ls1, Eqs))) :-
+    length(Ls, N),
+    (   N < K -> true ; nb_setval(nkt_tcut, true), fail ),
+    findall(Z, member(Z=_, Eqs), Zs), append(Ls, Zs, Used),
+    fresh_label(Used, C),
+    edge(Dir, C, L, E), E = A-B,
+    ord_add_element(Rel, E, Rel1), ord_add_element(Sig, SY, Sig1), ord_add_element(Ls, C, Ls1),
+    format(atom(Note), 'new point ~w', [C]),
+    Lines = [ln(r(A, B), j(RN, [S], Note)), ln(SY, j(RN, [S, r(A, B)]))].
+tr_wit_option(_, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt([ln(SY, j(RN, [S, r(A, B)]))], ts(Sig1, Rel, Ls, Eqs))) :-
+    member(Y, Ls), related(Dir, Y, L, Rel), edge(Dir, Y, L, A-B),
+    \+ memberchk(SY, Sig),
+    ord_add_element(Sig, SY, Sig1).
+tr_wit_option(Frame, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig1, Rel1, Ls, Eqs))) :-
+    Frame \== kl,
+    member(Y, Ls), \+ related(Dir, Y, L, Rel), edge(Dir, Y, L, E), E = A-B,
+    ord_add_element(Rel, E, Rel1), ord_add_element(Sig, SY, Sig1),
+    format(atom(Note), 'existing point ~w', [Y]),
+    (   memberchk(SY, Sig)
+    ->  Lines = [ln(r(A, B), j(RN, [S], Note))]
+    ;   Lines = [ln(r(A, B), j(RN, [S], Note)), ln(SY, j(RN, [S, r(A, B)]))]
+    ).
+
+tr_pick(Frame, K, Opts, Tree) :-
+    findall(T, ( member(opt(Ls0, St), Opts),
+                 tr_build(Frame, K, St, t(Ls1, Tl)),
+                 append(Ls0, Ls1, Ls), T = t(Ls, Tl) ), Ts),
+    (   member(T, Ts), tr_has_open(T) -> Tree = T ; Ts = [Tree|_] ).
+
+wit_rule(tt(_, p(_)), 'TP').
+wit_rule(tt(_, f(_)), 'TF').
+wit_rule(ff(_, h(_)), 'FH').
+wit_rule(ff(_, g(_)), 'FG').
+
+tr_closed(_, Sig, _, j('×', [tt(L, bot)])) :- memberchk(tt(L, bot), Sig), !.
+tr_closed(_, Sig, _, j('×', [tt(L, F), ff(L, F)])) :-
+    member(ff(L, F), Sig), memberchk(tt(L, F), Sig), !.
+tr_closed(kl, _, Rel, j(irreflexivity, [r(A, A)])) :- member(A-A, Rel), !.
+
+% deterministic rules, one new line at a time
+tr_det(Frame, _, Rel, r(A, C), j(trans, [r(A, B), r(B, C)])) :-
+    Frame \== kt,
+    member(A-B, Rel), member(B-C, Rel), \+ memberchk(A-C, Rel), !.
+tr_det(_, Sig, Rel, I, J) :-
+    member(S, Sig), tr_det1(S, Rel, I, J),
+    \+ ( I = r(_, _) ), \+ memberchk(I, Sig), !.
+
+tr_det1(ff(L, imp(A, _)), _, tt(L, A), j('F→', [ff(L, imp(A, _))])).
+tr_det1(ff(L, imp(_, B)), _, ff(L, B), j('F→', [ff(L, imp(_, B))])).
+tr_det1(tt(L, and(A, _)), _, tt(L, A), j('T∧', [tt(L, and(A, _))])).
+tr_det1(tt(L, and(_, B)), _, tt(L, B), j('T∧', [tt(L, and(_, B))])).
+tr_det1(ff(L, p(A)), Rel, ff(Y, A), j('FP', [ff(L, p(A)), r(Y, L)])) :- member(Y-L, Rel).
+tr_det1(ff(L, f(A)), Rel, ff(Y, A), j('FF', [ff(L, f(A)), r(L, Y)])) :- member(L-Y, Rel).
+tr_det1(tt(L, h(A)), Rel, tt(Y, A), j('TH', [tt(L, h(A)), r(Y, L)])) :- member(Y-L, Rel).
+tr_det1(tt(L, g(A)), Rel, tt(Y, A), j('TG', [tt(L, g(A)), r(L, Y)])) :- member(L-Y, Rel).
+
+% ---- rendering ------------------------------------------------------------
+% Lines are numbered in pre-order; references are resolved along the path.
+
+nkt_tree_text(Tree) :-
+    flag(nkt_tline, _, 1),
+    tree_lines(Tree, '', '', [], Out),
+    forall(member(L, Out), (write('    '), write(L), nl)).
+
+tree_lines(t(Ls, Tail), P1, P, Map0, Out) :-
+    lines_out(Ls, P1, P, Map0, Map, O1, First),
+    ( First == true -> PT1 = P1 ; PT1 = P ),
+    tail_out(Tail, PT1, P, Map, O2),
+    append(O1, O2, Out).
+
+lines_out([], _, _, M, M, [], true).
+lines_out([ln(I, J)|Ls], P1, P, M0, M, [S|Ss], false) :-
+    flag(nkt_tline, N, N + 1),
+    item_text(I, IT), just_text(J, M0, JT),
+    format(atom(Body), '~w~t~4|~w', [N, IT]),
+    atom_concat(P1, Body, S0), pad_right(S0, 46, S1),
+    atom_concat(S1, JT, S),
+    map_add(I, N, M0, M1),
+    lines_out(Ls, P, P, M1, M, Ss, _).
+
+map_add(eq(Y, X), N, M0, [eq(Y, X)-N|M]) :- !,
+    findall(I1-K, ( member(I-K, M0), subst_item(Y, X, I, I1) ), M1),
+    append(M1, M0, M).
+map_add(I, N, M, [I-N|M]).
+
+subst_item(Y, X, tt(L, F), tt(L1, F)) :- subst_l(Y, X, L, L1).
+subst_item(Y, X, ff(L, F), ff(L1, F)) :- subst_l(Y, X, L, L1).
+subst_item(Y, X, r(A, B), r(A1, B1)) :- subst_l(Y, X, A, A1), subst_l(Y, X, B, B1).
+
+tail_out(open, P1, _, _, [S]) :- atom_concat(P1, '○  open branch: countermodel', S).
+tail_out(cut, P1, _, _, [S]) :- atom_concat(P1, '…  size bound reached', S).
+tail_out(closed(J), P1, _, M, [S]) :-
+    J = j(R, Is),
+    findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
+    atomic_list_concat(Ns, ', ', NS),
+    (   R == '×' -> format(atom(S), '~w×  closed: ~w', [P1, NS])
+    ;   format(atom(S), '~w×  closed: ~w (~w)', [P1, NS, R])
+    ).
+tail_out(split1(T), P1, P, M, Out) :- tree_lines(T, P1, P, M, Out).
+tail_out(split(Ts), P1, P, M, Out) :-
+    tail_split(Ts, P1, P, M, true, Out).
+
+tail_split([T], P1, P, M, First, Out) :- !,
+    ( First == true -> Q1 = P1 ; Q1 = P ),
+    atom_concat(Q1, '└─ ', A1), atom_concat(P, '   ', A),
+    tree_lines(T, A1, A, M, Out).
+tail_split([T|Ts], P1, P, M, First, Out) :-
+    ( First == true -> Q1 = P1 ; Q1 = P ),
+    atom_concat(Q1, '├─ ', A1), atom_concat(P, '│  ', A),
+    tree_lines(T, A1, A, M, O1),
+    tail_split(Ts, P1, P, M, false, O2),
+    append(O1, O2, Out).
+
+item_text(tt(L, F), S) :- fmt_item(text, lf(L, F), FS), atom_concat('T  ', FS, S).
+item_text(ff(L, F), S) :- fmt_item(text, lf(L, F), FS), atom_concat('F  ', FS, S).
+item_text(r(A, B), S) :- format(atom(S), '   ~w < ~w', [A, B]).
+item_text(eq(Y, X), S) :- format(atom(S), '   ~w = ~w', [Y, X]).
+
+just_text(j(premise, []), _, premise) :- !.
+just_text(j(conclusion, []), _, 'denied conclusion') :- !.
+just_text(J, M, T) :- just_refs(J, M, T).
+
+just_refs(j(R, Is, Note), M, T) :- !,
+    just_refs(j(R, Is), M, T0), format(atom(T), '~w (~w)', [T0, Note]).
+just_refs(j(R, Is), M, T) :-
+    findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
+    (   Ns == [] -> T = R
+    ;   atomic_list_concat(Ns, ', ', NS), format(atom(T), '~w ~w', [R, NS])
+    ).
+
+map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
+
+% =========================================================================
 % 9. TOP LEVEL
 % =========================================================================
 
@@ -997,6 +1287,10 @@ nkt(S, Opts0, result(CM, Proof)) :-
     format('~n=== ~w~n', [S]),
     frame_name(Frame, FN), format('    system: ~w~w~n', [FN, TLs]),
     nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
+    (   option(tree(false), Opts) -> true
+    ;   nkt_tree(Prems, Concl, Frame, MaxW, Tree),
+        format('    Countermodel tree:~n'), nkt_tree_text(Tree), nl
+    ),
     report_cm(CM, Frame),
     (   CM = countermodel(_), \+ memberchk(tl, Opts)
     ->  frame_name(Frame, FN2),
@@ -1084,13 +1378,19 @@ nkt_html(File, Entries) :-
     setup_call_cleanup(open(File, write, S, [encoding(utf8)]),
                        html_page(S, Entries), close(S)).
 
+html_escape(S0, S) :-
+    split_string(S0, "", "", [S1]),
+    atomic_list_concat(P1, '&', S1), atomic_list_concat(P1, '&amp;', S2),
+    atomic_list_concat(P2, '<', S2), atomic_list_concat(P2, '&lt;', S3),
+    atomic_list_concat(P3, '>', S3), atomic_list_concat(P3, '&gt;', S).
+
 html_page(S, Entries) :-
     format(S, '<!doctype html>~n<html lang="en"><head><meta charset="utf-8">~n', []),
     format(S, '<meta name="viewport" content="width=device-width, initial-scale=1">~n', []),
     format(S, '<title>N(Kt) proofs</title>~n', []),
     format(S, '<script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>~n', []),
     format(S, '<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>~n', []),
-    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto}</style>~n', []),
+    format(S, '<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:\"DejaVu Sans Mono\",Menlo,Consolas,monospace}</style>~n', []),
     format(S, '</head><body>~n<h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>~n', []),
     forall(member(E, Entries), html_entry(S, E)),
     format(S, '</body></html>~n', []).
@@ -1105,6 +1405,10 @@ html_entry(S, entry(Title, Seq, Opts0)) :-
            [Title, Seq, FN, TL]),
     nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
     with_output_to(string(CMS), report_cm(CM, Frame)),
+    nkt_tree(Prems, Concl, Frame, MaxW, Tree),
+    with_output_to(string(TS), nkt_tree_text(Tree)),
+    html_escape(TS, TSE),
+    format(S, '<details><summary>Countermodel tree</summary><pre>~w</pre></details>~n', [TSE]),
     format(S, '<pre>~w</pre>~n', [CMS]),
     (   ( CM \= countermodel(_) ; memberchk(tl, Opts) ),
         nkt_prove(Prems, Concl, Opts, P),

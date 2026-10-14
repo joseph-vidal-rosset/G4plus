@@ -47,4 +47,25 @@ test(fuller_countermodel_kl) :-
 test(tl_explosion) :-
     proves("b : Q, c : ¬Q ⊢ x : R", [tl]).
 
+% trans< is placed as in the article: just above the FE that discharges x < t
+test(a9_trans_above_fe) :-
+    nkt_parse("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", Ps, C),
+    nkt_prove(Ps, C, [trans], P),
+    once(( sub_term(rule(fE(_), _, [_, Sub], _), P),
+           Sub = rule(trans, lf(x, bot), _, _) )).
+
+% the countermodel tree has an open branch exactly when a countermodel exists
+test(trees_agree, [forall(tree_case(S, F))]) :-
+    nkt_parse(S, Ps, C),
+    nkt_countermodel(Ps, C, F, 7, R),
+    nkt_tree(Ps, C, F, 7, T),
+    (   R = countermodel(_) -> nkt:tr_has_open(T) ; \+ nkt:tr_has_open(T) ).
+
+tree_case("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", trans).
+tree_case("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", kt).
+tree_case("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kt).
+tree_case("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
+tree_case("b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
+tree_case("⊢ x : ¬(PQ ∧ FQ)", trans).
+
 :- end_tests(appendix).

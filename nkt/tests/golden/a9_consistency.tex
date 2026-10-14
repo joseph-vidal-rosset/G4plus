@@ -5,16 +5,14 @@
 \AxiomC{$[x : PQ \land FQ]^{1}$}
 \RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
 \UnaryInfC{$x : FQ$}
-\AxiomC{$x : \neg P(Q \land FQ)$}
-\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[s < x]^{2}$}
 \AxiomC{$[x < t]^{3}$}
+\AxiomC{$x : \neg P(Q \land FQ)$}
+\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
 \BinaryInfC{$s : FQ$}
-\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
-\TrinaryInfC{$s : FQ$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
 \BinaryInfC{$s : Q \land FQ$}
 \AxiomC{$[s < x]^{2}$}
@@ -22,6 +20,8 @@
 \BinaryInfC{$x : P(Q \land FQ)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
 \BinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle \mathrm{PE},\ 2$}

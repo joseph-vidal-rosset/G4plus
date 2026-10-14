@@ -1,0 +1,16 @@
+    1   T  b : ¬(PQ ∧ FQ)                         premise
+    2      d < b                                  premise
+    3      b < c                                  premise
+    4   F  b : ¬Q                                 denied conclusion
+    5      d < c                                  trans 2, 3
+    6   T  b : Q                                  F→ 4
+    7   F  b : ⊥                                  F→ 4
+    ├─ 8   F  b : PQ ∧ FQ                         T→ 1
+    │  ├─ 9   F  b : PQ                           F∧ 8
+    │  │  10  F  d : Q                            FP 9, 2
+    │  │  ○  open branch: countermodel
+    │  └─ 11  F  b : FQ                           F∧ 8
+    │     12  F  c : Q                            FF 11, 3
+    │     ○  open branch: countermodel
+    └─ 13  T  b : ⊥                               T→ 1
+       ×  closed: 13

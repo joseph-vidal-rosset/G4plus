@@ -4,11 +4,32 @@
 <title>N(Kt) proofs</title>
 <script>window.MathJax={loader:{load:["[tex]/bussproofs"]},tex:{packages:{"[+]":["bussproofs"]},inlineMath:[["$","$"]]}};</script>
 <script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-chtml.js"></script>
-<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto}</style>
+<style>body{font-family:Georgia,serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.45}h2{margin-top:2.2em;font-size:1.2em}.seq{font-family:monospace}.proof{overflow-x:auto;padding:.5em 0}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace}</style>
 </head><body>
 <h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>
 <h2>A.9 — Consistency premise from (Once), with trans&lt;</h2>
 <p class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ) &nbsp; [N(Kt) + trans<]</p>
+<details><summary>Countermodel tree</summary><pre>    1   T  x : ¬P(Q ∧ FQ)                         premise
+    2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
+    3   T  x : PQ ∧ FQ                            F→ 2
+    4   F  x : ⊥                                  F→ 2
+    5   T  x : PQ                                 T∧ 3
+    6   T  x : FQ                                 T∧ 3
+    ├─ 7   F  x : P(Q ∧ FQ)                       T→ 1
+    │  8      x &lt; s                               TF 6 (new point s)
+    │  9   T  s : Q                               TF 6, 8
+    │  10     t &lt; x                               TP 5 (new point t)
+    │  11  T  t : Q                               TP 5, 10
+    │  12     t &lt; s                               trans 10, 8
+    │  13  F  t : Q ∧ FQ                          FP 7, 10
+    │  ├─ 14  F  t : Q                            F∧ 13
+    │  │  ×  closed: 11, 14
+    │  └─ 15  F  t : FQ                           F∧ 13
+    │     16  F  s : Q                            FF 15, 12
+    │     ×  closed: 9, 16
+    └─ 17  T  x : ⊥                               T→ 1
+       ×  closed: 17
+</pre></details>
 <pre>    The countermodel tree closes: valid in every transitive frame.
 </pre>
 <div class="proof">
@@ -19,16 +40,14 @@
 \AxiomC{$[x : PQ \land FQ]^{1}$}
 \RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
 \UnaryInfC{$x : FQ$}
-\AxiomC{$x : \neg P(Q \land FQ)$}
-\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[s < x]^{2}$}
 \AxiomC{$[x < t]^{3}$}
+\AxiomC{$x : \neg P(Q \land FQ)$}
+\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
 \BinaryInfC{$s : FQ$}
-\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
-\TrinaryInfC{$s : FQ$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
 \BinaryInfC{$s : Q \land FQ$}
 \AxiomC{$[s < x]^{2}$}
@@ -36,6 +55,8 @@
 \BinaryInfC{$x : P(Q \land FQ)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
 \BinaryInfC{$x : \bot $}
 \RightLabel{$\scriptstyle \mathrm{PE},\ 2$}
@@ -46,6 +67,25 @@
 </div>
 <h2>A.9 — Same sequent in N(Kt) without trans&lt;</h2>
 <p class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ) &nbsp; [N(Kt)]</p>
+<details><summary>Countermodel tree</summary><pre>    1   T  x : ¬P(Q ∧ FQ)                         premise
+    2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
+    3   T  x : PQ ∧ FQ                            F→ 2
+    4   F  x : ⊥                                  F→ 2
+    5   T  x : PQ                                 T∧ 3
+    6   T  x : FQ                                 T∧ 3
+    ├─ 7   F  x : P(Q ∧ FQ)                       T→ 1
+    │  8      x &lt; s                               TF 6 (new point s)
+    │  9   T  s : Q                               TF 6, 8
+    │  10     s &lt; x                               TP 5 (existing point s)
+    │  11  F  s : Q ∧ FQ                          FP 7, 10
+    │  ├─ 12  F  s : Q                            F∧ 11
+    │  │  ×  closed: 9, 12
+    │  └─ 13  F  s : FQ                           F∧ 11
+    │     14  F  x : Q                            FF 13, 10
+    │     ○  open branch: countermodel
+    └─ 15  T  x : ⊥                               T→ 1
+       ×  closed: 15
+</pre></details>
 <pre>    Countermodel (Kt frame, no condition on <):
       W = {s, x}
       < = {s < x, x < s}
@@ -53,6 +93,22 @@
 </pre>
 <h2>A.5 — McTaggart’s derivation with ∧I<sub>TL</sub></h2>
 <p class="seq">b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kt) + ∧I_TL]</p>
+<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬(PQ ∧ FQ)                         premise
+    2      d &lt; b                                  premise
+    3      b &lt; c                                  premise
+    4   F  b : ¬Q                                 denied conclusion
+    5   T  b : Q                                  F→ 4
+    6   F  b : ⊥                                  F→ 4
+    ├─ 7   F  b : PQ ∧ FQ                         T→ 1
+    │  ├─ 8   F  b : PQ                           F∧ 7
+    │  │  9   F  d : Q                            FP 8, 2
+    │  │  ○  open branch: countermodel
+    │  └─ 10  F  b : FQ                           F∧ 7
+    │     11  F  c : Q                            FF 10, 3
+    │     ○  open branch: countermodel
+    └─ 12  T  b : ⊥                               T→ 1
+       ×  closed: 12
+</pre></details>
 <pre>    Countermodel (Kt frame, no condition on <):
       W = {b, c, d}
       < = {b < c, d < b}
@@ -79,6 +135,23 @@
 </div>
 <h2>A.6/A.7 — Without ∧I<sub>TL</sub>, in N(Kl): countermodel</h2>
 <p class="seq">b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kl)]</p>
+<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬(PQ ∧ FQ)                         premise
+    2      d &lt; b                                  premise
+    3      b &lt; c                                  premise
+    4   F  b : ¬Q                                 denied conclusion
+    5      d &lt; c                                  trans 2, 3
+    6   T  b : Q                                  F→ 4
+    7   F  b : ⊥                                  F→ 4
+    ├─ 8   F  b : PQ ∧ FQ                         T→ 1
+    │  ├─ 9   F  b : PQ                           F∧ 8
+    │  │  10  F  d : Q                            FP 9, 2
+    │  │  ○  open branch: countermodel
+    │  └─ 11  F  b : FQ                           F∧ 8
+    │     12  F  c : Q                            FF 11, 3
+    │     ○  open branch: countermodel
+    └─ 13  T  b : ⊥                               T→ 1
+       ×  closed: 13
+</pre></details>
 <pre>    Countermodel (strict linear order):
       W = {b, c, d}
       < = {b < c, d < b, d < c}
@@ -86,6 +159,23 @@
 </pre>
 <h2>A.9 — Fuller proof: (Once) at b, with Δ<sub>b</sub> as lemma</h2>
 <p class="seq">b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q &nbsp; [N(Kt) + trans< + ∧I_TL]</p>
+<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬P(Q ∧ FQ)                         premise
+    2      d &lt; b                                  premise
+    3      b &lt; c                                  premise
+    4   F  b : ¬Q                                 denied conclusion
+    5      d &lt; c                                  trans 2, 3
+    6   T  b : Q                                  F→ 4
+    7   F  b : ⊥                                  F→ 4
+    ├─ 8   F  b : P(Q ∧ FQ)                       T→ 1
+    │  9   F  d : Q ∧ FQ                          FP 8, 2
+    │  ├─ 10  F  d : Q                            F∧ 9
+    │  │  ○  open branch: countermodel
+    │  └─ 11  F  d : FQ                           F∧ 9
+    │     12  F  b : Q                            FF 11, 2
+    │     ×  closed: 6, 12
+    └─ 13  T  b : ⊥                               T→ 1
+       ×  closed: 13
+</pre></details>
 <pre>    Countermodel (transitive frame):
       W = {b, c, d}
       < = {b < c, d < b, d < c}
@@ -100,16 +190,14 @@
 \AxiomC{$[b : PQ \land FQ]^{1}$}
 \RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
 \UnaryInfC{$b : FQ$}
-\AxiomC{$b : \neg P(Q \land FQ)$}
-\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[s < b]^{2}$}
 \AxiomC{$[b < t]^{3}$}
+\AxiomC{$b : \neg P(Q \land FQ)$}
+\AxiomC{$[s : Q]^{2}$}
 \AxiomC{$[t : Q]^{3}$}
 \AxiomC{$[s < t]^{4}$}
 \RightLabel{$\scriptstyle \mathrm{FI}$}
 \BinaryInfC{$s : FQ$}
-\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
-\TrinaryInfC{$s : FQ$}
 \RightLabel{$\scriptstyle {\land}\mathrm{I}$}
 \BinaryInfC{$s : Q \land FQ$}
 \AxiomC{$[s < b]^{2}$}
@@ -117,6 +205,8 @@
 \BinaryInfC{$b : P(Q \land FQ)$}
 \RightLabel{$\scriptstyle {\to}\mathrm{E}$}
 \BinaryInfC{$b : \bot $}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle \mathrm{FE},\ 3$}
 \BinaryInfC{$b : \bot $}
 \RightLabel{$\scriptstyle \mathrm{PE},\ 2$}

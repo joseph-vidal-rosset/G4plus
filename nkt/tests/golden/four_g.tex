@@ -1,0 +1,16 @@
+\begin{prooftree}
+\AxiomC{$[x < s]^{2}$}
+\AxiomC{$[s < t]^{3}$}
+\AxiomC{$[x : GQ]^{1}$}
+\AxiomC{$[x < t]^{4}$}
+\RightLabel{$\scriptstyle \mathrm{GE}$}
+\BinaryInfC{$t : Q$}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$t : Q$}
+\RightLabel{$\scriptstyle \mathrm{GI},\ 3$}
+\UnaryInfC{$s : GQ$}
+\RightLabel{$\scriptstyle \mathrm{GI},\ 2$}
+\UnaryInfC{$x : GGQ$}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$x : GQ \to GGQ$}
+\end{prooftree}
