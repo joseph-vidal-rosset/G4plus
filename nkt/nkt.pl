@@ -88,7 +88,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.5.0').
+nkt_version('0.6.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -627,19 +627,28 @@ prove1(lf(L, F), C, D, P) :-
     build_impE(PH, L, G, As, PAs, P).
 prove1(lf(L, F), C, D, P) :-
     has_opt(C, trans), trans_step(lf(L, F), C, D, P).
-prove1(lf(L, F), C, D, rule(botE, lf(L, F), [PB], [N])) :-
+prove1(lf(L, F), C, D, P) :-
     C = c(H, _, _, _, _),
-    \+ memberchk(h(L, imp(F, bot), _), H),
-    new_mark(N), assume(lf(L, imp(F, bot)), N, C, C1),
-    prove(gbot, C1, D, PB).
+    (   memberchk(h(L, imp(F, bot), _), H)
+    ->  prove(gbot, C, D, PB),                 % L : ¬F available: ex falso
+        P = rule(botE, lf(L, F), [PB], [])
+    ;   new_mark(N), assume(lf(L, imp(F, bot)), N, C, C1),
+        prove(gbot, C1, D, PB),                % classical ⊥E
+        P = rule(botE, lf(L, F), [PB], [N])
+    ).
 prove1(lf(L, F), C, D, P) :-
     has_opt(C, conn), conn_rule(lf(L, F), C, D, P).
 
 % trans< as a general step: from a < b and b < c, assume a < c and go on
+% Only when the new relation a < c yields a new consequence by GE or HE:
+% chains needed by PI and FI are built by rel_avail/4.
 trans_step(G, C, D, rule(trans, Concl, [R1, R2, Sub], [N])) :-
-    C = c(_, R, _, _, _),
+    C = c(H, R, _, _, _),
     member(r(A, B, R1), R), member(r(B, Cc, R2), R),
     A \== Cc, \+ memberchk(r(A, Cc, _), R),
+    (   member(h(A, g(F), _), H), \+ memberchk(h(Cc, F, _), H)
+    ;   member(h(Cc, h(F), _), H), \+ memberchk(h(A, F, _), H)
+    ), !,
     new_mark(N), assume(rel(A, Cc), N, C, C1),
     prove(G, C1, D, Sub),
     uses_mark(Sub, N),
@@ -732,19 +741,56 @@ wrap_trans([], P, P).
 wrap_trans([tw(R1, R2, N)|Ws], In, rule(trans, C, [R1, R2, P1], [N])) :-
     wrap_trans(Ws, In, P1), concl(P1, C).
 
-% conn<:  from a : B, and G derived from [b : B], from [a < b], from [b < a]
-conn_rule(G0, C, D, rule(conn(A, B), G, [PB, P1, P2, P3], [N])) :-
-    C = c(H, R, _, _, _),
+% conn<:  from a : B, and G derived from [b : B], from [a < b], from [b < a].
+%
+% Used as the identification of two points S and T that are not comparable
+% (even with trans<). The goal G is proved (i) with S < T, (ii) with T < S,
+% and (iii) in the case S = T, where every hypothesis at S is also assumed
+% at T and every hypothesis at T also at S. Each transported formula is one
+% application of conn<, whose branches (i) and (ii) reuse the proofs found
+% once (weakening). In case (iii), a goal T : A may also be proved at S and
+% transported by a last conn< (premise S : A): this is how the relations of
+% S are put to use for T.
+conn_rule(G0, C, D, P) :-
+    C = c(H, R, U, Hi, O),
     ctx_labels(G0, C, Ls),
-    member(h(A, BF, PB), H), member(B, Ls), A \== B,
-    \+ memberchk(h(B, BF, _), H),
     findall(X-Y, member(r(X, Y, _), R), E0), sort(E0, E), trans_closure(E, EC),
-    \+ memberchk(A-B, EC), \+ memberchk(B-A, EC),
-    ( G0 = gbot -> G = lf(A, bot) ; G = G0 ),
-    new_mark(N),
-    assume(lf(B, BF), N, C, C1), prove(G, C1, D, P1),
-    assume(rel(A, B), N, C, C2), prove(G, C2, D, P2),
-    assume(rel(B, A), N, C, C3), prove(G, C3, D, P3).
+    member(S, Ls), member(T, Ls), S @< T,
+    \+ memberchk(S-T, EC), \+ memberchk(T-S, EC),
+    \+ memberchk(merged(S, T), U),
+    findall(t(S, T, F, PF), ( member(h(S, F, PF), H), F \== bot, \+ memberchk(h(T, F, _), H) ), Fst),
+    findall(t(T, S, F, PF), ( member(h(T, F, PF), H), F \== bot, \+ memberchk(h(S, F, _), H) ), Fts),
+    \+ ( Fst == [], Fts == [] ),
+    (   G0 = gbot -> G = lf(T, bot) ; G = G0 ),
+    C0 = c(H, R, [merged(S, T)|U], Hi, O),
+    new_mark(M2), assume(rel(S, T), M2, C0, C2), prove(G, C2, D, PST),
+    new_mark(M3), assume(rel(T, S), M3, C0, C3), prove(G, C3, D, PTS),
+    % transport one way first, the other way next, both ways last
+    (   Fst \== [], Moves = Fst
+    ;   Fts \== [], Moves = Fts
+    ;   Fst \== [], Fts \== [], append(Fst, Fts, Moves)
+    ),
+    foldl([t(Fr, To, F, PF), Ms0-Ci0, [m(Fr, To, F, PF, N)|Ms0]-Ci]>>
+              ( new_mark(N), assume(lf(To, F), N, Ci0, Ci) ),
+          Moves, []-C0, MsRev-Ceq),
+    (   prove(G, Ceq, D, Peq)
+    ;   G = lf(GL, GF), GF \== bot, ( GL == T -> Oth = S ; GL == S -> Oth = T ),
+        prove(lf(Oth, GF), Ceq, D, PO),
+        new_mark(Ng),
+        conn_layer(m(Oth, GL, GF, PO, Ng), S, T, G, asm(lf(GL, GF), Ng), PST-M2, PTS-M3, Peq)
+    ),
+    foldl([Mv, In, Out]>>conn_layer(Mv, S, T, G, In, PST-M2, PTS-M3, Out), MsRev, Peq, P).
+
+% one application of conn(From, To) transporting From : F, around Inner
+conn_layer(m(Fr, To, F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
+    (   uses_mark(Inner, N)
+    ->  rename_mark(M2, N, PST, B2), rename_mark(M3, N, PTS, B3),
+        (   Fr == S, To == T            % branches [T:F], [S<T], [T<S]
+        ->  P = rule(conn(S, T), G, [PF, Inner, B2, B3], [N])
+        ;   P = rule(conn(T, S), G, [PF, Inner, B3, B2], [N])   % [S:F], [T<S], [S<T]
+        )
+    ;   P = Inner
+    ).
 
 % =========================================================================
 % 6. POST-PROCESSING: drop vacuous marks, renumber marks from the root
@@ -817,7 +863,8 @@ uses_mark(rule(_, _, Ps, _), M) :- member(P, Ps), uses_mark(P, M), !.
 
 clean_proof(P0, P) :-
     drop_vacuous(P0, P1),
-    collect_marks(P1, Ms0, []),
+    collect_marks(P1, Ms00, []),
+    list_to_set(Ms00, Ms0),
     numlist_map(Ms0, 1, Map),
     renumber(P1, Map, P).
 

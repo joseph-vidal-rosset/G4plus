@@ -111,6 +111,8 @@ corresponding tag. The list of pages is in =site/site.pl=.
 - =tests/test_appendix.pl= — the derivations and countermodels of the
   appendix of "How Russell Had Already Refuted McTaggart" (JHAP, 2026)
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
+- =tests/test_linear.pl= — 57 instances of schemas characteristic of
+  linear time (=tests/linear_cases.pl=), proved with conn< and trans<
 - =tests/test_checker.pl= — faulty proofs that must be rejected
 - =tests/test_fitch.pl= — every reference of a Fitch proof points to a
   visible line or to a closed subproof
@@ -120,7 +122,13 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Known limits
 
-- conn< transports only formulas already among the hypotheses.
+- conn< is used as the identification of two incomparable points: in
+  the case of equality it transports the hypotheses of each point to the
+  other (one direction first, then both), and may prove a goal at the
+  other point and transport it. It does not transport relational
+  formulas; one instance of the schema =three= of
+  =tests/linear_cases.pl= (with A = PQ, B = Q) is not proved within the
+  bounds.
 - Countermodels are the smallest found within the bound, not
   necessarily the ones given in the article.
 - With ∧I_TL, detours (∧I_TL followed by ∧E) are found only for the
@@ -128,6 +136,11 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.6.0 (2026-10-14) — conn< as identification of two points (formulas
+  transported in both directions, goal transported); ⊥E without
+  discharge when ¬A is already a hypothesis (a gap in completeness);
+  trans< as a general step only when it yields a new consequence by GE
+  or HE; 57 linear-time schema instances as tests.
 - 0.5.0 (2026-10-14) — Fitch lines derived at the outermost possible
   level and reused; =make site= (static pages for the blog, with links
   to SWI-Tinker); check of the references of Fitch proofs

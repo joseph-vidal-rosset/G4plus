@@ -5,7 +5,7 @@
 #   make site     static pages for the blog in site/out/
 
 SWIPL ?= swipl
-TESTS  = tests/test_appendix.pl tests/test_logic.pl tests/test_fitch.pl \
+TESTS  = tests/test_appendix.pl tests/test_logic.pl tests/test_linear.pl tests/test_fitch.pl \
          tests/test_checker.pl tests/test_golden.pl
 
 .PHONY: test golden demo site
