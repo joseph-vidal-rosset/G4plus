@@ -61,7 +61,10 @@ tree_tex(Out, Slug, Seq, Opts0, Img) :-
     option(max_worlds(MaxW), Opts, 7),
     nkt_parse(Seq, Ps, C),
     nkt_tree(Ps, C, Frame, MaxW, Tree),
-    nkt_tree_latex(Tree, QT),
+    nkt_tree_latex(Tree, QT0),
+    % standalone does not accept the center environment of the block
+    atomic_list_concat(P1, '\\begin{center}\n', QT0), atomic_list_concat(P1, QT1),
+    atomic_list_concat(P2, '\\end{center}\n', QT1), atomic_list_concat(P2, QT),
     setup_call_cleanup(
         open(TexFile, write, S, [encoding(utf8)]),
         format(S, '\\documentclass[12pt,border=6pt]{standalone}~n\\usepackage{amsmath,amssymb,qtree}~n\\begin{document}~n~w\\end{document}~n', [QT]),

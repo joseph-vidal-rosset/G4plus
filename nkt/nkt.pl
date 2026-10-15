@@ -98,7 +98,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.11.2').
+nkt_version('0.11.3').
 
 % =========================================================================
 % 1. FORMULAS
@@ -1921,7 +1921,8 @@ map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 
 % ---- LaTeX (qtree)
 % The tree is given as LaTeX source for the qtree package (\usepackage{qtree}),
-% between the comment lines "% qtree: begin" and "% qtree: end". It is not
+% between the comment lines "% qtree: begin" and "% qtree: end", in a center
+% environment (so that Org's LaTeX preview recognizes it as is). It is not
 % rendered by MathJax (which has no qtree): only the source is printed.
 % Each node of the qtree is a maximal non-branching segment of the tree,
 % typeset as a tabular (line number, signed formula, justification).
@@ -1929,7 +1930,7 @@ map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 nkt_tree_latex(Tree, S) :-
     flag(nkt_tline, _, 1),
     tl_node(Tree, [], 1, A),
-    format(string(S), '% qtree: begin (\\usepackage{qtree})~n\\Tree ~w~n% qtree: end~n', [A]).
+    format(string(S), '% qtree: begin (\\usepackage{qtree})~n\\begin{center}~n\\Tree ~w~n\\end{center}~n% qtree: end~n', [A]).
 
 % tl_node(+Tree, +Map, +Depth, -Atom)
 tl_node(T, M0, D, A) :-
