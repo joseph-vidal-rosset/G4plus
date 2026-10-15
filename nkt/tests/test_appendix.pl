@@ -74,7 +74,7 @@ test(latex_tree, [forall(tree_case(S, F))]) :-
     nkt_parse(S, Ps, C), nkt_tree(Ps, C, F, 7, T), nkt_tree_latex(T, L),
     sub_string(L, 0, _, _, "% qtree: begin"),
     sub_string(L, _, _, 0, "% qtree: end\n"),
-    sub_string(L, _, _, _, "\\Tree [."),
+    once(sub_string(L, _, _, _, "\\Tree [.")),
     \+ sub_string(L, _, _, _, "\n\n"),
     aggregate_all(count, sub_string(L, _, _, _, "\\begin{tabular}"), NB),
     aggregate_all(count, sub_string(L, _, _, _, "\\end{tabular}"), NE),

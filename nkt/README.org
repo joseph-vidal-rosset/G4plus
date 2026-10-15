@@ -151,6 +151,7 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.9.1 (2026-10-15) — test =latex_tree= without choicepoint.
 - 0.9.0 (2026-10-15) — the countermodel tree is given as LaTeX source
   for qtree, not rendered by MathJax; the =tinker.html= patch of 0.8.0
   is withdrawn.
