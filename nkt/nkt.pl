@@ -90,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.9.1').
+nkt_version('0.10.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -1879,7 +1879,8 @@ nkt_html(File, Entries) :- nkt_html(File, Entries, []).
 % nkt_html(+File, +Entries, +PageOpts)
 %   Entries:  entry(Title, Sequent, Opts) or entry(Title, Sequent, Opts, NoteHtml)
 %   PageOpts: title(T), h1(H), intro(Html), footer(Html), open(true),
-%             sources(true)  (show the LaTeX sources)
+%             sources(true)  (show the LaTeX sources),
+%             tree_img(Src)  (countermodel tree as an image compiled with qtree)
 nkt_html(File, Entries, PO) :-
     setup_call_cleanup(open(File, write, S, [encoding(utf8)]),
                        html_page(S, Entries, PO), close(S)).
@@ -1890,7 +1891,7 @@ html_escape(S0, S) :-
     atomic_list_concat(P2, '<', S2), atomic_list_concat(P2, '&lt;', S3),
     atomic_list_concat(P3, '>', S3), atomic_list_concat(P3, '&gt;', S).
 
-html_css('body{font-family:Georgia,"Times New Roman",serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.5;color:#1d1d1b;background:#fff}h1{font-size:1.6em;margin-bottom:.2em}h2{margin-top:2.2em;font-size:1.2em}a{color:#7a2b14}.seq{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.92em}.sys{color:#666}.note{font-style:italic;color:#444}a.tinker{font-style:normal;white-space:nowrap;margin-left:.4em}a.tinker::before{content:"▸ "}.proof{padding:.5em 0;max-width:100%}.proof mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;padding:.3em 0;margin:0!important}.proof mjx-container[display="true"]>mjx-math{margin:0 auto}.verdict{font-weight:bold}summary{cursor:pointer;color:#7a2b14;margin:.6em 0}.fitch{font-size:.95em;margin:.6em 0 1em;overflow-x:auto}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.88em}footer{margin-top:3em;border-top:1px solid #ddd;padding-top:.8em;font-size:.9em;color:#555}ul.toc li{margin:.3em 0}').
+html_css('body{font-family:Georgia,"Times New Roman",serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.5;color:#1d1d1b;background:#fff}h1{font-size:1.6em;margin-bottom:.2em}h2{margin-top:2.2em;font-size:1.2em}a{color:#7a2b14}.seq{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.92em}.sys{color:#666}.note{font-style:italic;color:#444}a.tinker{font-style:normal;white-space:nowrap;margin-left:.4em}a.tinker::before{content:"▸ "}.proof{padding:.5em 0;max-width:100%}.proof mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;padding:.3em 0;margin:0!important}.proof mjx-container[display="true"]>mjx-math{margin:0 auto}.verdict{font-weight:bold}summary{cursor:pointer;color:#7a2b14;margin:.6em 0}.fitch{font-size:.95em;margin:.6em 0 1em;overflow-x:auto}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.88em}footer{margin-top:3em;border-top:1px solid #ddd;padding-top:.8em;font-size:.9em;color:#555}ul.toc li{margin:.3em 0}.tree{overflow-x:auto;margin:.6em 0}.tree img{display:block;margin:0 auto;max-width:none}').
 
 html_head(S, Title) :-
     format(S, '<!doctype html>~n<html lang="en"><head><meta charset="utf-8">~n', []),
@@ -1927,8 +1928,14 @@ html_entry(S, entry(Title, Seq, Opts0, Note), PO) :-
     nkt_countermodel(Prems, Concl, Frame, MaxW, CM),
     with_output_to(string(CMS), report_cm(CM, Frame)), html_escape(CMS, CMSE),
     nkt_tree(Prems, Concl, Frame, MaxW, Tree),
-    with_output_to(string(TS), nkt_tree_text(Tree)), html_escape(TS, TSE),
-    format(S, '<details~w><summary>Countermodel tree</summary><pre>~w</pre></details>~n', [Open, TSE]),
+    (   option(tree_img(Img), PO)
+    ->  % the tree as compiled by LaTeX with qtree (an image), and its source
+        nkt_tree_latex(Tree, QT), html_escape(QT, QTE),
+        file_name_extension(ImgBase, _, Img), file_name_extension(ImgBase, pdf, Pdf),
+        format(S, '<details~w><summary>Countermodel tree</summary><div class="tree"><img src="~w" alt="countermodel tree (qtree)"></div><p class="sys">Typeset with qtree (<a href="~w">PDF</a>).</p><details><summary>LaTeX source (qtree)</summary><pre>~w</pre></details></details>~n', [Open, Img, Pdf, QTE])
+    ;   with_output_to(string(TS), nkt_tree_text(Tree)), html_escape(TS, TSE),
+        format(S, '<details~w><summary>Countermodel tree</summary><pre>~w</pre></details>~n', [Open, TSE])
+    ),
     format(S, '<pre>~w</pre>~n', [CMSE]),
     (   ( CM \= countermodel(_) ; memberchk(tl, Opts) ),
         nkt_prove(Prems, Concl, Opts, P),

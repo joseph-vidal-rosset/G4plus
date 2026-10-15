@@ -49,6 +49,24 @@ page('a9-fuller-proof', 'A.9',
 
 make_site(Out, ArticleURL) :- make_site(Out, ArticleURL, '').
 
+% The countermodel tree of a page as a standalone LaTeX document for
+% qtree, in Out/trees/Slug.tex; the Makefile compiles it to
+% Out/trees/Slug.svg (pdflatex, then pdftocairo), the image of the page.
+tree_tex(Out, Slug, Seq, Opts0, Img) :-
+    format(atom(Dir), '~w/trees', [Out]),
+    make_directory_path(Dir),
+    format(atom(TexFile), '~w/~w.tex', [Dir, Slug]),
+    format(atom(Img), 'trees/~w.svg', [Slug]),
+    nkt:normalize_opts(Opts0, Opts, Frame),
+    option(max_worlds(MaxW), Opts, 7),
+    nkt_parse(Seq, Ps, C),
+    nkt_tree(Ps, C, Frame, MaxW, Tree),
+    nkt_tree_latex(Tree, QT),
+    setup_call_cleanup(
+        open(TexFile, write, S, [encoding(utf8)]),
+        format(S, '\\documentclass[12pt,border=6pt]{standalone}~n\\usepackage{amsmath,amssymb,qtree}~n\\begin{document}~n~w\\end{document}~n', [QT]),
+        close(S)).
+
 % Link that opens SWI-Tinker and runs the query (LZ-String in the URL
 % hash, as read by g4mic-share.js).
 tinker_link('', _, _, '') :- !.
@@ -70,9 +88,10 @@ make_site(Out, ArticleURL, TinkerURL) :-
              strip_tags(T, PlainT),
              tinker_link(TinkerURL, Seq, Opts, Link),
              atom_concat(Note, Link, Note1),
+             tree_tex(Out, Slug, Seq, Opts, Img),
              nkt_html(File, [entry(T, Seq, Opts, Note1)],
                       [title(PlainT), h1('How Russell Had Already Refuted McTaggart — Appendix'),
-                       footer(Footer), open(true), sources(true)]),
+                       footer(Footer), open(true), sources(true), tree_img(Img)]),
              format('wrote ~w~n', [File]) )),
     format(atom(Index), '~w/index.html', [Out]),
     setup_call_cleanup(open(Index, write, S, [encoding(utf8)]),
@@ -82,7 +101,7 @@ make_site(Out, ArticleURL, TinkerURL) :-
 index_page(S, Footer, ArticleURL) :-
     nkt:html_head(S, 'Appendix — derivations and countermodels'),
     format(S, '<h1>How Russell Had Already Refuted McTaggart — Appendix</h1>~n', []),
-    format(S, '<p>Derivations and countermodels of the appendix of the <a href="~w">article</a>, produced and checked by the prover. Each page gives the countermodel tree, the verdict, the derivation as a tree and in Fitch style, and its LaTeX source.</p>~n<ul class="toc">~n', [ArticleURL]),
+    format(S, '<p>Derivations and countermodels of the appendix of the <a href="~w">article</a>, produced and checked by the prover. Each page gives the countermodel tree (typeset with qtree), the verdict, the derivation as a tree and in Fitch style, and its LaTeX source.</p>~n<ul class="toc">~n', [ArticleURL]),
     forall(page(Slug, Sec, Title, _, _, _),
            format(S, '<li><b>~w</b> — <a href="~w.html">~w</a></li>~n', [Sec, Slug, Title])),
     format(S, '</ul>~n<footer>~w</footer>~n</body></html>~n', [Footer]).

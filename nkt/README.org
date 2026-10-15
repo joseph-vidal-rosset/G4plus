@@ -118,7 +118,8 @@ anywhere on the server. The link back to the article is set with
 make site ARTICLE_URL=https://vidal-rosset.net/...
 #+end_src
 
-Each page gives the countermodel tree, the verdict, the derivation as a
+Each page gives the countermodel tree (typeset with qtree, as an SVG
+image, with its PDF and its LaTeX source), the verdict, the derivation as a
 tree (MathJax) and in Fitch style, its LaTeX source (bussproofs and
 fitch.sty), and the version of =nkt= with a link to its source at the
 corresponding tag. The list of pages is in =site/site.pl=.
@@ -151,6 +152,10 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.10.0 (2026-10-15) — =make site=: the countermodel tree of each page
+  is typeset by LaTeX with qtree and shown as an SVG image, with its PDF
+  and its source (needs pdflatex, the standalone and qtree packages, and
+  pdftocairo, on the machine that runs =make site=).
 - 0.9.1 (2026-10-15) — test =latex_tree= without choicepoint.
 - 0.9.0 (2026-10-15) — the countermodel tree is given as LaTeX source
   for qtree, not rendered by MathJax; the =tinker.html= patch of 0.8.0
