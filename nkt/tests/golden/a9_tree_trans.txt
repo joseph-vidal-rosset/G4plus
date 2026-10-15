@@ -1,20 +1,16 @@
-    1   T  x : ¬P(Q ∧ FQ)                         premiss
-    2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
-    3   T  x : PQ ∧ FQ                            F→ 2
-    4   F  x : ⊥                                  F→ 2
-    5   T  x : PQ                                 T∧ 3
-    6   T  x : FQ                                 T∧ 3
-    ├─ 7   F  x : P(Q ∧ FQ)                       T→ 1
-    │  8      x < s                               TF 6 (new point s)
-    │  9   T  s : Q                               TF 6, 8
-    │  10     t < x                               TP 5 (new point t)
-    │  11  T  t : Q                               TP 5, 10
-    │  12     t < s                               trans 10, 8
-    │  13  F  t : Q ∧ FQ                          FP 7, 10
-    │  ├─ 14  F  t : Q                            F∧ 13
-    │  │  ×  closed: 11, 14
-    │  └─ 15  F  t : FQ                           F∧ 13
-    │     16  F  s : Q                            FF 15, 12
-    │     ×  closed: 9, 16
-    └─ 17  T  x : ⊥                               T→ 1
-       ×  closed: 17
+    1   x : ¬P(Q ∧ FQ)                            premiss
+    2   x : ¬¬(PQ ∧ FQ)                           denied conclusion
+    3   x : PQ ∧ FQ                               ¬¬ 2
+    4   x : PQ                                    ∧ 3
+    5   x : FQ                                    ∧ 3
+    6   x < s                                     F 5 (new point s)
+    7   s : Q                                     F 5, 6
+    8   t < x                                     P 4 (new point t)
+    9   t : Q                                     P 4, 8
+    10  t < s                                     trans 8, 6
+    11  t : ¬(Q ∧ FQ)                             ¬P 1, 8
+    ├─ 12  t : ¬Q                                 ¬∧ 11
+    │  ×  closed: 9, 12
+    └─ 13  t : ¬FQ                                ¬∧ 11
+       14  s : ¬Q                                 ¬F 13, 10
+       ×  closed: 7, 14

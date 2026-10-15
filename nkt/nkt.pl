@@ -23,7 +23,8 @@
 %        are tables (sections 4a and 5a), to be extended by a modal module.
 %
 % Pipeline (nkt/2):
-%   1. countermodel search by labeled trees (Copeland-style), every
+%   1. countermodel search by labeled trees (unsigned trees after Jeffrey
+%      1967 and Copeland, "Tense Trees", NDJFL 1983), every
 %      countermodel being checked by an independent model checker;
 %   2. if no countermodel: proof search (iterative deepening,
 %      intercalation style, eager PE/FE, classical ⊥E as last resort);
@@ -98,7 +99,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.11.3').
+nkt_version('0.12.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -271,6 +272,8 @@ paren(Ctx, Prec, S0, S) :-
 % 4. COUNTERMODEL SEARCH: labeled trees (Copeland-style)
 % =========================================================================
 % Signed labeled formulas: tt(L,F) ("F is true at L"), ff(L,F) ("false").
+% The displayed trees are unsigned (Jeffrey, Copeland): tt(L,F) is written
+% L : F and ff(L,F) is written L : ¬F (section 8b).
 % A branch: st(Signed, Rel, Labels, Eqs); Eqs records label identifications
 % made by the connectedness split (b = c).
 %
@@ -1661,7 +1664,7 @@ nkt_tree(Prems, Concl, Spec, MaxW, t(Init, Tail)) :-
     Concl = lf(CL, CF),
     append(Init0, [ln(ff(CL, CF), j(conclusion, []))], Init),
     findall(tt(L, F), member(lf(L, F), Prems), T0),
-    sort([ff(CL, CF)|T0], Sig0),
+    foldl([I, S0, S1]>>tr_add(I, S0, [], S1, _), [ff(CL, CF)|T0], [], Sig0),
     findall(A-B, member(rel(A, B), Prems), R0), sort(R0, Rel0),
     Max is max(MaxW, N0),
     tr_modes(Modes, Cs, N0, Max, ts(Sig0, Rel0, Labels, []), Tail).
@@ -1710,10 +1713,10 @@ tr_build(Frame, K, S, t([], split([T1, T2]))) :-
     S = ts(Sig, _, _, _),
     (   member(tt(L, imp(A, B)), Sig),
         \+ memberchk(ff(L, A), Sig), \+ memberchk(tt(L, B), Sig)
-    ->  J = j('T→', [tt(L, imp(A, B))]), I1 = ff(L, A), I2 = tt(L, B)
+    ->  J = j('→', [tt(L, imp(A, B))]), I1 = ff(L, A), I2 = tt(L, B)
     ;   member(ff(L, and(A, B)), Sig),
         \+ memberchk(ff(L, A), Sig), \+ memberchk(ff(L, B), Sig)
-    ->  J = j('F∧', [ff(L, and(A, B))]), I1 = ff(L, A), I2 = ff(L, B)
+    ->  J = j('¬∧', [ff(L, and(A, B))]), I1 = ff(L, A), I2 = ff(L, B)
     ), !,
     tr_branch(Frame, K, S, I1, J, T1),
     tr_branch(Frame, K, S, I2, J, T2).
@@ -1749,6 +1752,10 @@ tr_branch(Frame, K, ts(Sig, Rel, Ls, Eqs), I, J, t([ln(I, J)|Lines], Tail)) :-
     tr_build(Frame, K, ts(Sig1, Rel1, Ls, Eqs), t(Lines, Tail)).
 
 tr_add(r(A, B), Sig, Rel, Sig, Rel1) :- !, ord_add_element(Rel, A-B, Rel1).
+% unsigned trees (Jeffrey, Copeland): the line b : ¬A says that A is false at
+% b, so tt(b, ¬A) brings ff(b, A) with it, without a line of its own
+tr_add(tt(L, imp(A, bot)), Sig, Rel, Sig1, Rel) :- !,
+    ord_add_element(Sig, tt(L, imp(A, bot)), Sig0), ord_add_element(Sig0, ff(L, A), Sig1).
 tr_add(I, Sig, Rel, Sig1, Rel) :- ord_add_element(Sig, I, Sig1).
 
 % witness options, in the order of the countermodel search
@@ -1758,17 +1765,17 @@ tr_wit_option(_, K, Dir, L, S, RN, C-SY, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Si
     findall(Z, member(Z=_, Eqs), Zs), append(Ls, Zs, Used),
     fresh_label(Used, C),
     edge(Dir, C, L, E), E = A-B,
-    ord_add_element(Rel, E, Rel1), ord_add_element(Sig, SY, Sig1), ord_add_element(Ls, C, Ls1),
+    ord_add_element(Rel, E, Rel1), tr_add(SY, Sig, [], Sig1, _), ord_add_element(Ls, C, Ls1),
     format(atom(Note), 'new point ~w', [C]),
     Lines = [ln(r(A, B), j(RN, [S], Note)), ln(SY, j(RN, [S, r(A, B)]))].
 tr_wit_option(_, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt([ln(SY, j(RN, [S, r(A, B)]))], ts(Sig1, Rel, Ls, Eqs))) :-
     member(Y, Ls), related(Dir, Y, L, Rel), edge(Dir, Y, L, A-B),
     \+ memberchk(SY, Sig),
-    ord_add_element(Sig, SY, Sig1).
+    tr_add(SY, Sig, [], Sig1, _).
 tr_wit_option(Frame, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig1, Rel1, Ls, Eqs))) :-
     \+ strict_linear(Frame),
     member(Y, Ls), \+ related(Dir, Y, L, Rel), edge(Dir, Y, L, E), E = A-B,
-    ord_add_element(Rel, E, Rel1), ord_add_element(Sig, SY, Sig1),
+    ord_add_element(Rel, E, Rel1), tr_add(SY, Sig, [], Sig1, _),
     format(atom(Note), 'existing point ~w', [Y]),
     (   memberchk(SY, Sig)
     ->  Lines = [ln(r(A, B), j(RN, [S], Note))]
@@ -1781,10 +1788,10 @@ tr_pick(Frame, K, Opts, Tree) :-
                  append(Ls0, Ls1, Ls), T = t(Ls, Tl) ), Ts),
     (   member(T, Ts), tr_has_open(T) -> Tree = T ; Ts = [Tree|_] ).
 
-wit_rule(tt(_, p(_)), 'TP').
-wit_rule(tt(_, f(_)), 'TF').
-wit_rule(ff(_, h(_)), 'FH').
-wit_rule(ff(_, g(_)), 'FG').
+wit_rule(tt(_, p(_)), 'P').
+wit_rule(tt(_, f(_)), 'F').
+wit_rule(ff(_, h(_)), '¬H').
+wit_rule(ff(_, g(_)), '¬G').
 
 tr_closed(_, Sig, _, j('×', [tt(L, bot)])) :- memberchk(tt(L, bot), Sig), !.
 tr_closed(_, Sig, _, j('×', [tt(L, F), ff(L, F)])) :-
@@ -1800,14 +1807,16 @@ tr_det(_, Sig, Rel, I, J) :-
     member(S, Sig), tr_det1(S, Rel, I, J),
     \+ ( I = r(_, _) ), \+ memberchk(I, Sig), !.
 
-tr_det1(ff(L, imp(A, _)), _, tt(L, A), j('F→', [ff(L, imp(A, _))])).
-tr_det1(ff(L, imp(_, B)), _, ff(L, B), j('F→', [ff(L, imp(_, B))])).
-tr_det1(tt(L, and(A, _)), _, tt(L, A), j('T∧', [tt(L, and(A, _))])).
-tr_det1(tt(L, and(_, B)), _, tt(L, B), j('T∧', [tt(L, and(_, B))])).
-tr_det1(ff(L, p(A)), Rel, ff(Y, A), j('FP', [ff(L, p(A)), r(Y, L)])) :- member(Y-L, Rel).
-tr_det1(ff(L, f(A)), Rel, ff(Y, A), j('FF', [ff(L, f(A)), r(L, Y)])) :- member(L-Y, Rel).
-tr_det1(tt(L, h(A)), Rel, tt(Y, A), j('TH', [tt(L, h(A)), r(Y, L)])) :- member(Y-L, Rel).
-tr_det1(tt(L, g(A)), Rel, tt(Y, A), j('TG', [tt(L, g(A)), r(L, Y)])) :- member(L-Y, Rel).
+% (¬¬) and (¬→); b : ¬⊥ is not written
+tr_det1(ff(L, imp(A, B)), _, tt(L, A), j(R, [ff(L, imp(A, B))])) :-
+    ( B == bot -> R = '¬¬' ; R = '¬→' ).
+tr_det1(ff(L, imp(_, B)), _, ff(L, B), j('¬→', [ff(L, imp(_, B))])) :- B \== bot.
+tr_det1(tt(L, and(A, _)), _, tt(L, A), j('∧', [tt(L, and(A, _))])).
+tr_det1(tt(L, and(_, B)), _, tt(L, B), j('∧', [tt(L, and(_, B))])).
+tr_det1(ff(L, p(A)), Rel, ff(Y, A), j('¬P', [ff(L, p(A)), r(Y, L)])) :- member(Y-L, Rel).
+tr_det1(ff(L, f(A)), Rel, ff(Y, A), j('¬F', [ff(L, f(A)), r(L, Y)])) :- member(L-Y, Rel).
+tr_det1(tt(L, h(A)), Rel, tt(Y, A), j('H', [tt(L, h(A)), r(Y, L)])) :- member(Y-L, Rel).
+tr_det1(tt(L, g(A)), Rel, tt(Y, A), j('G', [tt(L, g(A)), r(L, Y)])) :- member(L-Y, Rel).
 
 % ---- rendering ------------------------------------------------------------
 % Lines are numbered in pre-order; references are resolved along the path.
@@ -1855,6 +1864,7 @@ lines_out([ln(I, J)|Ls], P1, P, M0, M, [S|Ss], false) :-
     map_add(I, N, M0, M1),
     lines_out(Ls, P, P, M1, M, Ss, _).
 
+map_add(tt(L, imp(A, bot)), N, M, [tt(L, imp(A, bot))-N, ff(L, A)-N|M]) :- !.
 map_add(eq(Y, X), N, M0, [eq(Y, X)-N|M]) :- !,
     findall(I1-K, ( member(I-K, M0), subst_item(Y, X, I, I1) ), M1),
     append(M1, M0, M).
@@ -1892,10 +1902,10 @@ tail_split([T|Ts], P1, P, M, First, Out) :-
     tail_split(Ts, P1, P, M, false, O2),
     append(O1, O2, Out).
 
-item_text(tt(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), FS), atom_concat('T  ', FS, S).
-item_text(ff(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), FS), atom_concat('F  ', FS, S).
-item_text(r(A, B), S) :- format(atom(S), '   ~w < ~w', [A, B]).
-item_text(eq(Y, X), S) :- format(atom(S), '   ~w = ~w', [Y, X]).
+item_text(tt(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), S).
+item_text(ff(L, F), S) :- tmode(M), fmt_item(M, lf(L, imp(F, bot)), S).
+item_text(r(A, B), S) :- format(atom(S), '~w < ~w', [A, B]).
+item_text(eq(Y, X), S) :- format(atom(S), '~w = ~w', [Y, X]).
 
 just_text(j(premiss, []), _, premiss) :- !.
 just_text(j(conclusion, []), _, 'denied conclusion') :- !.
@@ -1914,6 +1924,7 @@ asciify(A, B) :-
     atom_chars(A, Cs),
     foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '=>', A1)
                        ; C == '∧' -> atom_concat(A0, '&', A1)
+                       ; C == '¬' -> atom_concat(A0, '~', A1)
                        ; atom_concat(A0, C, A1) ), Cs, '', B).
 
 map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
@@ -1979,10 +1990,10 @@ tl_lines([ln(I, J)|Ls], M0, M, [R|Rs]) :-
     map_add(I, N, M0, M1),
     tl_lines(Ls, M1, M, Rs).
 
-tl_item(tt(L, F), S) :- fmt_item(latex, lf(L, F), FS), atom_concat('\\mathrm{T}\\;\\; ', FS, S).
-tl_item(ff(L, F), S) :- fmt_item(latex, lf(L, F), FS), atom_concat('\\mathrm{F}\\;\\; ', FS, S).
-tl_item(r(A, B), S) :- fmt_item(latex, rel(A, B), RS), atom_concat('\\phantom{\\mathrm{T}}\\;\\; ', RS, S).
-tl_item(eq(Y, X), S) :- format(atom(S), '\\phantom{\\mathrm{T}}\\;\\; ~w = ~w', [Y, X]).
+tl_item(tt(L, F), S) :- fmt_item(latex, lf(L, F), S).
+tl_item(ff(L, F), S) :- fmt_item(latex, lf(L, imp(F, bot)), S).
+tl_item(r(A, B), S) :- fmt_item(latex, rel(A, B), S).
+tl_item(eq(Y, X), S) :- format(atom(S), '~w = ~w', [Y, X]).
 
 tl_just(j(premiss, []), _, '\\mbox{premiss}') :- !.
 tl_just(j(conclusion, []), _, '\\mbox{denied conclusion}') :- !.
@@ -2005,7 +2016,7 @@ tl_rule(R, S) :-
     atom_chars(R, Cs),
     foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '{\\to}', A1)
                        ; C == '∧' -> atom_concat(A0, '{\\land}', A1)
-                       ; A0 == '', memberchk(C, ['T', 'F']) -> format(atom(A1), '\\mathrm{~w}', [C])
+                       ; C == '¬' -> atom_concat(A0, '{\\neg}', A1)
                        ; memberchk(C, ['P', 'F', 'G', 'H']) -> format(atom(A1), '~w\\mathbf{~w}', [A0, C])
                        ; atom_concat(A0, C, A1) ), Cs, '', S).
 

@@ -9,26 +9,22 @@
 <h1>Proofs in N(K<sub>t</sub>) / N(K<sub>l</sub>)</h1>
 <h2>A.9 — Consistency premiss from (Once), with trans&lt;</h2>
 <p><span class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)</span> &nbsp; <span class="sys">[N(Kt) + trans&lt;]</span></p>
-<details><summary>Countermodel tree</summary><pre>    1   T  x : ¬P(Q ∧ FQ)                         premiss
-    2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
-    3   T  x : PQ ∧ FQ                            F→ 2
-    4   F  x : ⊥                                  F→ 2
-    5   T  x : PQ                                 T∧ 3
-    6   T  x : FQ                                 T∧ 3
-    ├─ 7   F  x : P(Q ∧ FQ)                       T→ 1
-    │  8      x &lt; s                               TF 6 (new point s)
-    │  9   T  s : Q                               TF 6, 8
-    │  10     t &lt; x                               TP 5 (new point t)
-    │  11  T  t : Q                               TP 5, 10
-    │  12     t &lt; s                               trans 10, 8
-    │  13  F  t : Q ∧ FQ                          FP 7, 10
-    │  ├─ 14  F  t : Q                            F∧ 13
-    │  │  ×  closed: 11, 14
-    │  └─ 15  F  t : FQ                           F∧ 13
-    │     16  F  s : Q                            FF 15, 12
-    │     ×  closed: 9, 16
-    └─ 17  T  x : ⊥                               T→ 1
-       ×  closed: 17
+<details><summary>Countermodel tree</summary><pre>    1   x : ¬P(Q ∧ FQ)                            premiss
+    2   x : ¬¬(PQ ∧ FQ)                           denied conclusion
+    3   x : PQ ∧ FQ                               ¬¬ 2
+    4   x : PQ                                    ∧ 3
+    5   x : FQ                                    ∧ 3
+    6   x &lt; s                                     F 5 (new point s)
+    7   s : Q                                     F 5, 6
+    8   t &lt; x                                     P 4 (new point t)
+    9   t : Q                                     P 4, 8
+    10  t &lt; s                                     trans 8, 6
+    11  t : ¬(Q ∧ FQ)                             ¬P 1, 8
+    ├─ 12  t : ¬Q                                 ¬∧ 11
+    │  ×  closed: 9, 12
+    └─ 13  t : ¬FQ                                ¬∧ 11
+       14  s : ¬Q                                 ¬F 13, 10
+       ×  closed: 7, 14
 </pre></details>
 <pre>    The countermodel tree closes: valid in every transitive frame.
 </pre>
@@ -89,24 +85,20 @@
 </details>
 <h2>A.9 — Same sequent in N(Kt) without trans&lt;</h2>
 <p><span class="seq">x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)</span> &nbsp; <span class="sys">[N(Kt)]</span></p>
-<details><summary>Countermodel tree</summary><pre>    1   T  x : ¬P(Q ∧ FQ)                         premiss
-    2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
-    3   T  x : PQ ∧ FQ                            F→ 2
-    4   F  x : ⊥                                  F→ 2
-    5   T  x : PQ                                 T∧ 3
-    6   T  x : FQ                                 T∧ 3
-    ├─ 7   F  x : P(Q ∧ FQ)                       T→ 1
-    │  8      x &lt; s                               TF 6 (new point s)
-    │  9   T  s : Q                               TF 6, 8
-    │  10     s &lt; x                               TP 5 (existing point s)
-    │  11  F  s : Q ∧ FQ                          FP 7, 10
-    │  ├─ 12  F  s : Q                            F∧ 11
-    │  │  ×  closed: 9, 12
-    │  └─ 13  F  s : FQ                           F∧ 11
-    │     14  F  x : Q                            FF 13, 10
-    │     ○  open branch: countermodel
-    └─ 15  T  x : ⊥                               T→ 1
-       ×  closed: 15
+<details><summary>Countermodel tree</summary><pre>    1   x : ¬P(Q ∧ FQ)                            premiss
+    2   x : ¬¬(PQ ∧ FQ)                           denied conclusion
+    3   x : PQ ∧ FQ                               ¬¬ 2
+    4   x : PQ                                    ∧ 3
+    5   x : FQ                                    ∧ 3
+    6   x &lt; s                                     F 5 (new point s)
+    7   s : Q                                     F 5, 6
+    8   s &lt; x                                     P 4 (existing point s)
+    9   s : ¬(Q ∧ FQ)                             ¬P 1, 8
+    ├─ 10  s : ¬Q                                 ¬∧ 9
+    │  ×  closed: 7, 10
+    └─ 11  s : ¬FQ                                ¬∧ 9
+       12  x : ¬Q                                 ¬F 11, 8
+       ○  open branch: countermodel
 </pre></details>
 <pre>    Countermodel (Kt frame, no condition on &lt;):
       W = {s, x}
@@ -116,21 +108,17 @@
 <p class="verdict">Not derivable: by soundness, the countermodel shows that no derivation exists in N(Kt).</p>
 <h2>A.5 — McTaggart’s derivation with ∧I<sub>TL</sub></h2>
 <p><span class="seq">b : ¬(PQ ∧ FQ), d &lt; b, b &lt; c ⊢ b : ¬Q</span> &nbsp; <span class="sys">[N(Kt) + ∧I<sub>TL</sub>]</span></p>
-<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬(PQ ∧ FQ)                         premiss
-    2      d &lt; b                                  premiss
-    3      b &lt; c                                  premiss
-    4   F  b : ¬Q                                 denied conclusion
-    5   T  b : Q                                  F→ 4
-    6   F  b : ⊥                                  F→ 4
-    ├─ 7   F  b : PQ ∧ FQ                         T→ 1
-    │  ├─ 8   F  b : PQ                           F∧ 7
-    │  │  9   F  d : Q                            FP 8, 2
-    │  │  ○  open branch: countermodel
-    │  └─ 10  F  b : FQ                           F∧ 7
-    │     11  F  c : Q                            FF 10, 3
-    │     ○  open branch: countermodel
-    └─ 12  T  b : ⊥                               T→ 1
-       ×  closed: 12
+<details><summary>Countermodel tree</summary><pre>    1   b : ¬(PQ ∧ FQ)                            premiss
+    2   d &lt; b                                     premiss
+    3   b &lt; c                                     premiss
+    4   b : ¬¬Q                                   denied conclusion
+    5   b : Q                                     ¬¬ 4
+    ├─ 6   b : ¬PQ                                ¬∧ 1
+    │  7   d : ¬Q                                 ¬P 6, 2
+    │  ○  open branch: countermodel
+    └─ 8   b : ¬FQ                                ¬∧ 1
+       9   c : ¬Q                                 ¬F 8, 3
+       ○  open branch: countermodel
 </pre></details>
 <pre>    Countermodel (Kt frame, no condition on &lt;):
       W = {b, c, d}
@@ -172,22 +160,18 @@
 </details>
 <h2>A.6/A.7 — Without ∧I<sub>TL</sub>, in N(Kl): countermodel</h2>
 <p><span class="seq">b : ¬(PQ ∧ FQ), d &lt; b, b &lt; c ⊢ b : ¬Q</span> &nbsp; <span class="sys">[N(Kl)]</span></p>
-<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬(PQ ∧ FQ)                         premiss
-    2      d &lt; b                                  premiss
-    3      b &lt; c                                  premiss
-    4   F  b : ¬Q                                 denied conclusion
-    5      d &lt; c                                  trans 2, 3
-    6   T  b : Q                                  F→ 4
-    7   F  b : ⊥                                  F→ 4
-    ├─ 8   F  b : PQ ∧ FQ                         T→ 1
-    │  ├─ 9   F  b : PQ                           F∧ 8
-    │  │  10  F  d : Q                            FP 9, 2
-    │  │  ○  open branch: countermodel
-    │  └─ 11  F  b : FQ                           F∧ 8
-    │     12  F  c : Q                            FF 11, 3
-    │     ○  open branch: countermodel
-    └─ 13  T  b : ⊥                               T→ 1
-       ×  closed: 13
+<details><summary>Countermodel tree</summary><pre>    1   b : ¬(PQ ∧ FQ)                            premiss
+    2   d &lt; b                                     premiss
+    3   b &lt; c                                     premiss
+    4   b : ¬¬Q                                   denied conclusion
+    5   d &lt; c                                     trans 2, 3
+    6   b : Q                                     ¬¬ 4
+    ├─ 7   b : ¬PQ                                ¬∧ 1
+    │  8   d : ¬Q                                 ¬P 7, 2
+    │  ○  open branch: countermodel
+    └─ 9   b : ¬FQ                                ¬∧ 1
+       10  c : ¬Q                                 ¬F 9, 3
+       ○  open branch: countermodel
 </pre></details>
 <pre>    Countermodel (strict linear order):
       W = {b, c, d}
@@ -197,22 +181,18 @@
 <p class="verdict">Not derivable: by soundness, the countermodel shows that no derivation exists in N(Kl).</p>
 <h2>A.9 — Fuller proof: (Once) at b, with Δ<sub>b</sub> as lemma</h2>
 <p><span class="seq">b : ¬P(Q ∧ FQ), d &lt; b, b &lt; c ⊢ b : ¬Q</span> &nbsp; <span class="sys">[N(Kt) + trans&lt; + ∧I<sub>TL</sub>]</span></p>
-<details><summary>Countermodel tree</summary><pre>    1   T  b : ¬P(Q ∧ FQ)                         premiss
-    2      d &lt; b                                  premiss
-    3      b &lt; c                                  premiss
-    4   F  b : ¬Q                                 denied conclusion
-    5      d &lt; c                                  trans 2, 3
-    6   T  b : Q                                  F→ 4
-    7   F  b : ⊥                                  F→ 4
-    ├─ 8   F  b : P(Q ∧ FQ)                       T→ 1
-    │  9   F  d : Q ∧ FQ                          FP 8, 2
-    │  ├─ 10  F  d : Q                            F∧ 9
-    │  │  ○  open branch: countermodel
-    │  └─ 11  F  d : FQ                           F∧ 9
-    │     12  F  b : Q                            FF 11, 2
-    │     ×  closed: 6, 12
-    └─ 13  T  b : ⊥                               T→ 1
-       ×  closed: 13
+<details><summary>Countermodel tree</summary><pre>    1   b : ¬P(Q ∧ FQ)                            premiss
+    2   d &lt; b                                     premiss
+    3   b &lt; c                                     premiss
+    4   b : ¬¬Q                                   denied conclusion
+    5   d &lt; c                                     trans 2, 3
+    6   d : ¬(Q ∧ FQ)                             ¬P 1, 2
+    7   b : Q                                     ¬¬ 4
+    ├─ 8   d : ¬Q                                 ¬∧ 6
+    │  ○  open branch: countermodel
+    └─ 9   d : ¬FQ                                ¬∧ 6
+       10  b : ¬Q                                 ¬F 9, 2
+       ×  closed: 7, 10
 </pre></details>
 <pre>    Countermodel (transitive frame):
       W = {b, c, d}

@@ -6,7 +6,7 @@
 =nkt.pl= is a SWI-Prolog module for the labeled natural deduction systems
 N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 
-1. countermodel search by labeled trees (Copeland-style); the tree is
+1. countermodel search by labeled trees (unsigned, after Copeland 1983); the tree is
    displayed (numbered lines, justifications, closed and open branches)
    and every countermodel is checked by an independent model checker;
 2. if no countermodel: proof search in N(Kt), N(Kt) + trans<, or N(Kl);
@@ -110,10 +110,16 @@ By default every application of trans< is moved down the proof as far as
 its relational premisses remain available, which is the placement of the
 appendix of the JHAP article; =trans_place(use)= keeps it where it is used.
 
-In the countermodel tree, =T b : φ= says that φ is true at b and
-=F b : φ= that it is false; each line gives its rule and the lines it
-comes from. A branch closes (×) on =T b : φ= and =F b : φ=, on =T b : ⊥=,
-or (in Kl) on =b < b=; an open branch (○) yields the countermodel.
+The countermodel tree is an unsigned tree in the style of Jeffrey
+(/Formal Logic: Its Scope and Limits/, 1967) and of Copeland ("Tense
+Trees: A Tree System for Kt", /Notre Dame J. Formal Logic/ 24, 1983),
+with Volpe's labels: =b : φ= says that φ is true at b, =b : ¬φ= that it
+is false; the denied conclusion is written =b : ¬φ= (so =b : ¬¬ψ= when φ
+is =¬ψ=). Each line gives its rule, (¬¬), (∧), (¬∧), (→), (¬→), (F),
+(¬F), (P), (¬P), (G), (¬G), (H), (¬H), trans, conn, ser_R, ser_L, dens<,
+and the lines it comes from. A branch closes (×) on =b : φ= and
+=b : ¬φ=, on =b : ⊥=, or (in Kl, strict search) on =b < b=; an open
+branch (○) yields the countermodel.
 
 * With G4+ and SWI-Tinker
 
@@ -204,6 +210,10 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.12.0 (2026-10-15) — countermodel trees unsigned, in the style of
+  Jeffrey and Copeland: =b : φ= and =b : ¬φ= instead of =T b : φ= and
+  =F b : φ=; rules (¬¬), (¬→), (¬∧), (¬F), ... A line =b : ¬A= is not
+  split by (→) into =b : ¬A= and =b : ⊥=, so trees are shorter.
 - 0.11.3 (2026-10-15) — the qtree block is wrapped in =center=: Org's LaTeX
   preview (=C-c C-x C-l=) shows it as is, with =#+LATEX_HEADER: \usepackage{qtree}=.
 - 0.11.2 (2026-10-15) — no choicepoint left by the table of relational
