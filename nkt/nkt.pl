@@ -5,7 +5,8 @@
 % =========================================================================
 %
 % Reference system: M. Volpe, Labeled Natural Deduction for Temporal
-% Logics, PhD thesis, Verona, 2010, figs. 4.1-4.3.
+% Logics, PhD thesis, Verona, 2010, figs. 4.1-4.3 and section 4.2.3
+% (unbounded and dense time).
 %
 % Language (primitive):
 %   phi ::= p | ⊥ | phi ∧ phi | phi -> phi | P phi | F phi | H phi | G phi
@@ -16,8 +17,10 @@
 % Rules: ->I, ->E, ⊥E (classical, label may change), GI, GE, HI, HE
 %        (Volpe fig. 4.1), ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2,
 %        conclusion label x of PE/FE arbitrary), and optionally trans<
-%        and conn< (fig. 4.3, N(Kl)), plus, on explicit request only,
-%        McTaggart's unsound rule ∧I_TL.
+%        and conn< (fig. 4.3, N(Kl)), ser_R, ser_L, dens< (4.2.3), plus,
+%        on explicit request only, McTaggart's unsound rule ∧I_TL.
+%        Frame conditions (countermodels) and relational rules (proofs)
+%        are tables (sections 4a and 5a), to be extended by a modal module.
 %
 % Pipeline (nkt/2):
 %   1. countermodel search by labeled trees (Copeland-style), every
@@ -43,6 +46,11 @@
 %   lemma(S)     prove the labeled formula S first, then use it
 %   max_depth(N) proof-search depth bound (default 30)
 %   max_worlds(N) countermodel size bound (default 7)
+%   ser_r, ser_l (ser = both), dens   Volpe's ser_R, ser_L, dens< (4.2.3):
+%                no last point, no first point, dense time
+%   inferences(N) bound on the proof search (default 30 000 000)
+%   geo_max(N)   at most N applications of ser_R, ser_L, dens< on a branch
+%                of the proof search (default 4)
 %   latex(false) do not print bussproofs code
 %   output(text) Unicode trees and Fitch proofs (default output(latex):
 %                ASCII text and raw LaTeX, as G4+, for SWI-Tinker's Ctrl-M)
@@ -58,7 +66,7 @@
                  nkt/1, nkt/2, nkt/3,
                  nkt_parse/3, nkt_parse_lf/2,
                  nkt_countermodel/5,
-                 nkt_prove/4,
+                 nkt_prove/4, nkt_limit_reached/0,
                  nkt_check/3,
                  nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1, nkt_tree_latex/2,
                  nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
@@ -90,7 +98,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.10.0').
+nkt_version('0.11.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -263,9 +271,27 @@ paren(Ctx, Prec, S0, S) :-
 % 4. COUNTERMODEL SEARCH: labeled trees (Copeland-style)
 % =========================================================================
 % Signed labeled formulas: tt(L,F) ("F is true at L"), ff(L,F) ("false").
-% Frames: kt (no condition), trans (transitive), kl (strict linear order).
 % A branch: st(Signed, Rel, Labels, Eqs); Eqs records label identifications
 % made by the connectedness split (b = c).
+%
+% Frames are given by a list of conditions on <, as data (section 4a):
+%   trans  transitive              conn   connected (with trans: linear)
+%   ser_r  no last point           ser_l  no first point
+%   dens   dense
+% kt = [], trans = [trans], kl = [trans, conn]. The universal-existential
+% conditions (ser_r, ser_l, dens) are tree rules that add a point or an
+% edge, exactly as the witness rules of P, F, H, G do.
+%
+% Search modes. In connected frames the search is first run on strict
+% (irreflexive) finite linear orders. If it finds no countermodel within
+% the bound, or if the frame has no last or first point or is dense (no
+% finite strict linear order is then a model), it is run on finite linear
+% quasi-orders: reflexive points are allowed and stand for clusters. By
+% bulldozing (Segerberg 1970, Burgess 1984) such a model unfolds into a
+% strict linear order with the same conditions that makes the same labeled
+% formulas true (a reflexive cluster is replaced by copies of Z, or of Q
+% for dense time), provided the relational premisses are acyclic, which
+% is checked.
 %
 % The search is iterated on a bound K on the number of points. A new point
 % is created for an unwitnessed tt(L, P A) / tt(L, F A) when the bound
@@ -275,7 +301,8 @@ paren(Ctx, Prec, S0, S) :-
 % Result: countermodel(Model) | closed (the tree closes: valid in the
 % frame class) | unknown.
 
-nkt_countermodel(Prems, Concl, Frame, MaxW, Result) :-
+nkt_countermodel(Prems, Concl, Spec, MaxW, Result) :-
+    frame_conds(Spec, Cs),
     findall(L, (member(X, [Concl|Prems]), item_label(X, L)), Ls0),
     sort(Ls0, Labels),
     length(Labels, N0),
@@ -285,7 +312,15 @@ nkt_countermodel(Prems, Concl, Frame, MaxW, Result) :-
     sort([ff(CL, CF)|T0], Sig0),
     sort(R0, Rel0),
     Max is max(MaxW, N0),
-    cm_iterate(N0, Max, st(Sig0, Rel0, Labels, []), Frame, Prems, Concl, Result).
+    frame_modes(Cs, Modes),
+    cm_modes(Modes, Cs, N0, Max, st(Sig0, Rel0, Labels, []), Prems, Concl, Result).
+
+cm_modes([Mode|Ms], Cs, N0, Max, St, Prems, Concl, Result) :-
+    cm_iterate(N0, Max, St, fm(Cs, Mode), Prems, Concl, R0),
+    (   R0 == unknown, Ms \== []
+    ->  cm_modes(Ms, Cs, N0, Max, St, Prems, Concl, Result)
+    ;   Result = R0
+    ).
 
 item_label(lf(L, _), L).
 item_label(rel(A, _), A).
@@ -305,8 +340,8 @@ cm_iterate(K, Max, St, Frame, Prems, Concl, Result) :-
     ;   Result = unknown
     ).
 
-rel_closure(kt, R, R) :- !.
-rel_closure(_, R, RC) :- trans_closure(R, RC).
+rel_closure(F, R, RC) :-
+    (   fhas(F, trans) -> trans_closure(R, RC) ; RC = R ).
 
 trans_closure(R, RC) :-
     findall(A-C, (member(A-B, R), member(B-C, R)), New0),
@@ -317,7 +352,7 @@ trans_closure(R, RC) :-
 cm_closed(Frame, Sig, RC) :-
     (   memberchk(tt(_, bot), Sig)
     ;   member(tt(L, F), Sig), memberchk(ff(L, F), Sig)
-    ;   Frame == kl, member(A-A, RC)
+    ;   strict_linear(Frame), member(A-A, RC)
     ), !.
 
 % deterministic (non-branching) expansion
@@ -345,13 +380,14 @@ cm_saturate(Frame, K, st(Sig0, Rel0, Ls, Eqs), Open) :-
     ;   cm_branch(Frame, K, st(Sig0, RC, Ls, Eqs), Open)
     ).
 
-% 1. connectedness (kl only): every two points are comparable or equal
-cm_branch(kl, K, st(Sig, RC, Ls, Eqs), Open) :-
+% 1. connectedness: every two points are comparable or equal
+cm_branch(F, K, st(Sig, RC, Ls, Eqs), Open) :-
+    fhas(F, conn),
     member(X, Ls), member(Y, Ls), X @< Y,
     \+ memberchk(X-Y, RC), \+ memberchk(Y-X, RC), !,
-    (   ord_add_element(RC, X-Y, R1), cm_saturate(kl, K, st(Sig, R1, Ls, Eqs), Open)
-    ;   ord_add_element(RC, Y-X, R1), cm_saturate(kl, K, st(Sig, R1, Ls, Eqs), Open)
-    ;   cm_merge(Y, X, st(Sig, RC, Ls, Eqs), St1), cm_saturate(kl, K, St1, Open)
+    (   ord_add_element(RC, X-Y, R1), cm_saturate(F, K, st(Sig, R1, Ls, Eqs), Open)
+    ;   ord_add_element(RC, Y-X, R1), cm_saturate(F, K, st(Sig, R1, Ls, Eqs), Open)
+    ;   cm_merge(Y, X, st(Sig, RC, Ls, Eqs), St1), cm_saturate(F, K, St1, Open)
     ).
 % 2. true implication: branching
 cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
@@ -373,7 +409,14 @@ cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
     \+ ( member(Y, Ls), related(Dir, Y, L, RC), memberchk(SY, Sig) ), !,
     cm_witness(Frame, K, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), St1),
     cm_saturate(Frame, K, St1, Open).
-% 4. saturated and open
+% 4. frame condition (no last point, no first point, density) not met
+cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
+    frame_need(Frame, RC, Ls, Need), !,
+    need_option(Need, K, Ls, Eqs, nkt_cut, opt(New, Edges, _, _, _)),
+    ord_union(Ls, New, Ls1),
+    sort(Edges, E1), ord_union(RC, E1, R1),
+    cm_saturate(Frame, K, st(Sig, R1, Ls1, Eqs), Open).
+% 5. saturated and open
 cm_branch(_, _, St, St).
 
 wit(tt(L, p(A)), past, L, Y, tt(Y, A)).
@@ -403,7 +446,7 @@ cm_witness(_, _, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), st(S1, RC, Ls, Eqs)) :-
     member(Y, Ls), related(Dir, Y, L, RC),
     ord_add_element(Sig, SY, S1).
 cm_witness(Frame, _, Dir, L, Y, SY, st(Sig, RC, Ls, Eqs), st(S1, R1, Ls, Eqs)) :-
-    Frame \== kl,
+    \+ strict_linear(Frame),
     member(Y, Ls), \+ related(Dir, Y, L, RC),
     edge(Dir, Y, L, E),
     ord_add_element(RC, E, R1),
@@ -425,6 +468,58 @@ fresh_label(Used, L) :-
     member(L, [s, t, u, v, w, y, z, s1, t1, u1, v1, w1, s2, t2, u2, v2, w2,
                s3, t3, u3, v3, w3, s4, t4, u4, v4, w4]),
     \+ memberchk(L, Used), !.
+
+% ---- 4a. frames as data --------------------------------------------------
+% fm(Conditions, Mode): Conditions is a sorted list of frame conditions,
+% Mode = strict | cluster (see above).
+
+frame_conds(kt, []) :- !.
+frame_conds(trans, [trans]) :- !.
+frame_conds(kl, [conn, trans]) :- !.
+frame_conds(Cs0, Cs) :- is_list(Cs0), !,
+    (   memberchk(conn, Cs0) -> union(Cs0, [trans], Cs1) ; Cs1 = Cs0 ),
+    msort(Cs1, Cs2), list_to_set(Cs2, Cs).
+
+frame_modes(Cs, Modes) :-
+    (   memberchk(conn, Cs)
+    ->  (   ( memberchk(ser_r, Cs) ; memberchk(ser_l, Cs) ; memberchk(dens, Cs) )
+        ->  Modes = [cluster]
+        ;   Modes = [strict, cluster]
+        )
+    ;   Modes = [strict]
+    ).
+
+fhas(fm(Cs, _), C) :- memberchk(C, Cs).
+
+strict_linear(fm(Cs, strict)) :- memberchk(conn, Cs).
+
+% frame_need(+Frame, +Rel, +Points, -Need): an unmet condition of the form
+% "for all ... there is ..."
+frame_need(F, RC, Ls, ser_r(X)) :-
+    fhas(F, ser_r), member(X, Ls), \+ memberchk(X-_, RC), !.
+frame_need(F, RC, Ls, ser_l(X)) :-
+    fhas(F, ser_l), member(X, Ls), \+ memberchk(_-X, RC), !.
+frame_need(F, RC, _, dens(X, Y)) :-
+    fhas(F, dens), member(X-Y, RC),
+    \+ ( member(X-Z, RC), memberchk(Z-Y, RC) ), !.
+
+% need_option(+Need, +K, +Points, +Eqs, +CutFlag, -opt(NewPoints, Edges,
+% Rule, Refs, Note)): a new point (within the bound K), or an existing one
+need_option(Need, K, Ls, Eqs, Flag, opt([C], Edges, RN, Refs, Note)) :-
+    length(Ls, N),
+    (   N < K -> true ; nb_setval(Flag, true), fail ),
+    findall(Z, member(Z=_, Eqs), Zs), append(Ls, Zs, Used),
+    fresh_label(Used, C),
+    need_edges(Need, C, Edges, RN, Refs),
+    format(atom(Note), 'new point ~w', [C]).
+need_option(Need, _, Ls, _, _, opt([], Edges, RN, Refs, Note)) :-
+    member(Y, Ls),
+    need_edges(Need, Y, Edges, RN, Refs),
+    format(atom(Note), 'existing point ~w', [Y]).
+
+need_edges(ser_r(X), Y, [X-Y], 'ser_R', []).
+need_edges(ser_l(X), Y, [Y-X], 'ser_L', []).
+need_edges(dens(X, Z), Y, [X-Y, Y-Z], 'dens<', [r(X, Z)]).
 
 % ---- models ----------------------------------------------------------------
 % model(Worlds, Rel, Val, Lambda): Val = [Atom-Worlds], Lambda = [Label-World]
@@ -457,19 +552,31 @@ eval(M, W, g(A)) :- !, M = model(_, R, _, _), forall(member(W-V, R), eval(M, V, 
 eval(M, W, h(A)) :- !, M = model(_, R, _, _), forall(member(V-W, R), eval(M, V, A)).
 eval(M, W, and(A, B)) :- !, eval(M, W, A), eval(M, W, B).
 
-frame_ok(kt, _).
-frame_ok(trans, model(_, R, _, _)) :- trans_closure(R, RC), RC == R.
-frame_ok(kl, M) :-
-    frame_ok(trans, M),
-    M = model(Ws, R, _, _),
-    \+ member(W-W, R),
-    forall(( member(X, Ws), member(Y, Ws), X \== Y ),
-           ( memberchk(X-Y, R) ; memberchk(Y-X, R) )).
+% the model checker: every condition of the frame, read on the finite model
+frame_ok(F, model(Ws, R, _, _)) :-
+    (   fhas(F, trans) -> trans_closure(R, RC), RC == R ; true ),
+    (   fhas(F, conn)
+    ->  forall(( member(X, Ws), member(Y, Ws), X \== Y ),
+               ( memberchk(X-Y, R) ; memberchk(Y-X, R) ))
+    ;   true ),
+    (   strict_linear(F) -> \+ member(W-W, R) ; true ),
+    (   fhas(F, ser_r) -> forall(member(X, Ws), memberchk(X-_, R)) ; true ),
+    (   fhas(F, ser_l) -> forall(member(X, Ws), memberchk(_-X, R)) ; true ),
+    (   fhas(F, dens)
+    ->  forall(member(X-Y, R), ( member(X-Z, R), memberchk(Z-Y, R) ))
+    ;   true ).
 
 verify_countermodel(Frame, M, Prems, Concl) :-
     frame_ok(Frame, M),
+    (   fhas(Frame, conn) -> acyclic_rels(Prems) ; true ),
     forall(member(P, Prems), holds(M, P)),
     \+ holds(M, Concl).
+
+% the relational premisses can be realized in a strict order (bulldozing)
+acyclic_rels(Prems) :-
+    findall(A-B, member(rel(A, B), Prems), E0), sort(E0, E),
+    trans_closure(E, EC),
+    \+ member(X-X, EC).
 
 % =========================================================================
 % 5. PROOF SEARCH in N(Kt) (+ trans<, conn<, ∧I_TL)
@@ -480,12 +587,29 @@ verify_countermodel(Frame, M, Prems, Concl) :-
 %   lemma(Name, C, Proof)    a proved lemma used as a premiss
 %   rule(R, C, Premisses, Marks)   Marks = [] or [N]
 %   R in impI, impE, botE, andI, andI_TL, andE1, andE2, pI, fI,
-%        pE(C), fE(C), trans, conn(A,B)
+%        pE(C), fE(C), trans, conn(A,B),
+%        geo(Name, Instance)  a relational rule of the table geo/5 (5a)
 %
 % Context: c(Hyps, Rels, Used, Hist, Opts)
 %   Hyps = [h(L, F, Proof)], Rels = [r(A, B, Proof)]
 
-nkt_prove(Prems, Concl, Opts, Proof) :-
+% The search is bounded by max_depth(N) and by inferences(N) (default 30
+% million): a failing search with ser_R, ser_L or dens< creates new points
+% and can otherwise run for a very long time. When the inference bound is
+% reached, nkt_prove/4 fails and nkt_limit_reached/0 succeeds.
+nkt_prove(Prems, Concl, Opts0, Proof) :-
+    normalize_opts(Opts0, Opts, _),
+    option(inferences(Lim), Opts, 30000000),
+    nb_setval(nkt_limit, false),
+    call_with_inference_limit(nkt_prove_(Prems, Concl, Opts, P), Lim, R),
+    (   R == inference_limit_exceeded
+    ->  nb_setval(nkt_limit, true), fail
+    ;   Proof = P
+    ).
+
+nkt_limit_reached :- nb_current(nkt_limit, true).
+
+nkt_prove_(Prems, Concl, Opts, Proof) :-
     option(max_depth(Max), Opts, 30),
     flag(nkt_mark, _, 1),
     ctx_init(Prems, Opts, C0),
@@ -611,6 +735,7 @@ prove1(gbot, C, D, P) :- !,
         build_impE(PH, Y, F, As, PAs, P)
     ;   has_opt(C, tl), tl_clash(C, P)
     ;   has_opt(C, trans), trans_step(gbot, C, D, P)
+    ;   geo_step(gbot, C, D, P)
     ;   has_opt(C, conn), conn_rule(gbot, C, D, P)
     ).
 
@@ -633,6 +758,8 @@ prove1(lf(L, F), C, D, P) :-
     build_impE(PH, L, G, As, PAs, P).
 prove1(lf(L, F), C, D, P) :-
     has_opt(C, trans), trans_step(lf(L, F), C, D, P).
+prove1(lf(L, F), C, D, P) :-
+    geo_step(lf(L, F), C, D, P).
 prove1(lf(L, F), C, D, P) :-
     C = c(H, _, _, _, _),
     (   memberchk(h(L, imp(F, bot), _), H)
@@ -670,6 +797,72 @@ tl_clash(c(H, _, _, _, _), P) :-
     P = rule(impE, lf(Y, bot),
              [rule(andE2, lf(Y, imp(A, bot)), [Conj], []),
               rule(andE1, lf(Y, A), [Conj], [])], []).
+% ---- 5a. relational rules as data -----------------------------------------
+% geo(Name, Vars, Fresh, Premisses, Branches): from the relational
+% premisses, and from a derivation of the conclusion in each branch under
+% the relational assumptions of that branch (discharged), conclude it.
+% The labels in Fresh are eigenlabels: they occur neither in the
+% conclusion nor in an open assumption other than the discharged ones.
+% Volpe, section 4.2.3: ser_R, ser_L (unbounded time), dens< (dense time).
+% A modal system would add here refl, symm, eucl, ser, ... in the same way;
+% the search, the checker and the renderers read only this table.
+
+geo(ser_r, [A, B], [B], [], [[rel(A, B)]]).
+geo(ser_l, [A, B], [A], [], [[rel(A, B)]]).
+geo(dens, [A, B, Z], [Z], [rel(A, B)], [[rel(A, Z), rel(Z, B)]]).
+
+% when to try a relational rule (the rule must be among the options)
+%   ser_R at L: L has no successor, and the goal is L : F... or there is a
+%   hypothesis L : G...; ser_L symmetrically; dens< on A < B: the goal is
+%   A : F... or B : P..., or there is A : GG... or B : HH...
+geo_trigger(G, C, ser_r, [L, _]) :-
+    C = c(H, R, U, _, _),
+    (   G = lf(L, f(_)) ; member(h(L, g(_), _), H) ),
+    \+ member(r(L, _, _), R), \+ memberchk(geo(ser_r, L), U).
+geo_trigger(G, C, ser_l, [_, L]) :-
+    C = c(H, R, U, _, _),
+    (   G = lf(L, p(_)) ; member(h(L, h(_), _), H) ),
+    \+ member(r(_, L, _), R), \+ memberchk(geo(ser_l, L), U).
+geo_trigger(G, C, dens, [A, B, _]) :-
+    C = c(H, R, U, _, _),
+    member(r(A, B, _), R), A \== B,
+    \+ memberchk(geo(dens, A, B), U),
+    (   G = lf(A, f(_)) ; G = lf(B, p(_))
+    ;   member(h(A, g(g(_)), _), H) ; member(h(B, h(h(_)), _), H)
+    ).
+
+geo_used(ser_r, [L, _], geo(ser_r, L)).
+geo_used(ser_l, [_, L], geo(ser_l, L)).
+geo_used(dens, [A, B, _], geo(dens, A, B)).
+
+% at most geo_max(N) applications on a branch (default 4): ser_R, ser_L and
+% dens< can create points without end
+geo_step(G, C, D, rule(geo(Name, Inst), Concl, Ps, [N])) :-
+    C = c(_, _, U0, _, O),
+    option(geo_max(GMax), O, 4),
+    aggregate_all(count, ( member(X, U0), functor(X, geo, _) ), NG), NG < GMax,
+    member(Name, [ser_r, ser_l, dens]), memberchk(Name, O),
+    geo(Name, Inst, Fresh, Prems, Branches),
+    geo_trigger(G, C, Name, Inst),
+    ctx_labels(G, C, Ls0),
+    foldl([X, L0, L1]>>( fresh_label(L0, X), L1 = [X|L0] ), Fresh, Ls0, _),
+    C = c(H, R, U, Hi, O),
+    geo_used(Name, Inst, Used0), Used1 = [Used0],
+    maplist([rel(A, B), PR]>>memberchk(r(A, B, PR), R), Prems, PPs),
+    new_mark(N),
+    (   G = gbot -> G1 = gbot ; G1 = G ),
+    Inst = [Base|_],
+    append(Used1, U, U1),
+    maplist([Br, Sub]>>( foldl([Atom, Ci0, Ci]>>assume(Atom, N, Ci0, Ci), Br,
+                               c(H, R, U1, Hi, O), Cb),
+                         prove(G1, Cb, D, Sub0),
+                         (   G1 == gbot -> relabel_bot(Sub0, Base, Sub) ; Sub = Sub0 ),
+                         uses_mark(Sub, N) ),
+            Branches, Subs),
+    Subs = [S1|_], concl(S1, Concl),
+    forall(member(Sb, Subs), concl(Sb, Concl)),
+    append(PPs, Subs, Ps).
+
 % atomic, P- and F-goals
 assume(lf(L, F), N, c(H, R, U, Hi, O), c(H1, R, U, Hi, O)) :-
     add_hyp(L, F, asm(lf(L, F), N), H, H1).
@@ -907,7 +1100,8 @@ renumber(rule(R, C, Ps0, Ms0), Map, rule(R, C, Ps, Ms)) :-
 % the side conditions of PE/FE hold, all marks are discharged, and the
 % open assumptions are among the premisses.
 
-nkt_check(Proof, Prems, Opts) :-
+nkt_check(Proof, Prems, Opts0) :-
+    normalize_opts(Opts0, Opts, _),
     check(Proof, Opts, _, Open),
     forall(member(X, Open),
            ( X = prem(C), memberchk(C, Prems) )).
@@ -968,6 +1162,23 @@ rule_ok(conn(A, B), C, [lf(A, BF), C, C, C], Ms, O, [O1, O2, O3, O4], Open) :-
     discharge(O4, Ms, [rel(B, A)], O4r),
     append([O1, O2r, O3r, O4r], Open).
 
+rule_ok(geo(Name, Inst), C, Cs, Ms, O, Opens, Open) :-
+    memberchk(Name, O),
+    geo(Name, Inst, Fresh, Prems, Branches),
+    ground(Inst),
+    length(Prems, NP), length(PCs, NP), append(PCs, BCs, Cs), PCs == Prems,
+    length(Branches, NB), length(BCs, NB), forall(member(X, BCs), X == C),
+    length(POs, NP), append(POs, BOs, Opens),
+    maplist([BO, Br, Rest]>>discharge(BO, Ms, Br, Rest), BOs, Branches, Rests),
+    append(POs, PO), append(Rests, BR),
+    append(PO, BR, Open),
+    exclude([V]>>memberchk(V, Fresh), Inst, NonFresh),
+    forall(member(X, Fresh),
+           ( \+ ( member(Y, NonFresh), Y == X ),
+             \+ item_mentions(C, X),
+             \+ label_in_open(X, Open) )),
+    is_set(Inst).
+
 discharge(Open, [], _, Open).
 discharge(Open, [N], Allowed, Rest) :-
     forall(member(asm(X, M), Open), ( M \== N ; memberchk(X, Allowed) )),
@@ -1001,6 +1212,7 @@ rule_name(text, hI(_), 'HI').
 rule_name(text, gE, 'GE').
 rule_name(text, hE, 'HE').
 rule_name(text, conn(_, _), 'conn<').
+rule_name(M, geo(Name, _), S) :- geo_name(M, Name, S).
 rule_name(latex, impI, '{\\to}\\mathrm{I}').
 rule_name(latex, impE, '{\\to}\\mathrm{E}').
 rule_name(latex, botE, '{\\bot}\\mathrm{E}').
@@ -1018,6 +1230,16 @@ rule_name(latex, hI(_), '\\mathbf{H}\\mathrm{I}').
 rule_name(latex, gE, '\\mathbf{G}\\mathrm{E}').
 rule_name(latex, hE, '\\mathbf{H}\\mathrm{E}').
 rule_name(latex, conn(_, _), '\\mathrm{conn}_<').
+
+geo_name(text, ser_r, 'ser_R').
+geo_name(text, ser_l, 'ser_L').
+geo_name(text, dens, 'dens<').
+geo_name(latex, ser_r, '\\mathrm{ser}_R').
+geo_name(latex, ser_l, '\\mathrm{ser}_L').
+geo_name(latex, dens, '\\mathrm{dens}_<').
+geo_name(fitch, ser_r, 'ser$_R$').
+geo_name(fitch, ser_l, 'ser$_L$').
+geo_name(fitch, dens, 'dens$_<$').
 
 rule_label(M, R, Ms, S) :-
     rule_name(M, R, N),
@@ -1201,6 +1423,15 @@ fl_rule(conn(A, B), _, [PB, P1, P2, P3], Ms, D, S0, S, [K, I1-J1, I2-J2, I3-J3])
     fl_sub([lf(B, BF)-none], Ms, [], P1, D, S1, S2, I1-J1),
     fl_sub([rel(A, B)-none], Ms, [], P2, D, S2, S3, I2-J2),
     fl_sub([rel(B, A)-none], Ms, [], P3, D, S3, S, I3-J3).
+fl_rule(geo(Name, Inst), _, Ps, Ms, D, S0, S, Refs) :- !,
+    geo(Name, Inst, Fresh, Prems, Branches),
+    length(Prems, NP), length(PPs, NP), append(PPs, BPs, Ps),
+    fl_prems(PPs, D, S0, S1, Ks),
+    foldl([Br, Sub, Sa-Ra, Sb-Rb]>>( geo_hyps(Br, Fresh, Hs),
+                                     fl_sub(Hs, Ms, Fresh, Sub, D, Sa, Sb, IJ),
+                                     append(Ra, [IJ], Rb) ),
+          Branches, BPs, S1-[], S-Rs),
+    append(Ks, Rs, Refs).
 % rules without discharge
 fl_rule(_, _, Ps, _, D, S0, S, Refs) :-
     fl_prems(Ps, D, S0, S, Refs).
@@ -1228,6 +1459,13 @@ fl_sub(Hs, Ms, Eig, Sub, D, S0, S, I-J) :-
     ),
     S4 = s(Nx, Rev, _), S = s(Nx, Rev, Ctx1).
 
+% the first hypothesis that mentions an eigenlabel carries its flag
+geo_hyps(Atoms, Fresh, Hs) :-
+    foldl([A, H0-F0, H1-F1]>>( member(X, Fresh), \+ memberchk(X, F0), item_mentions(A, X)
+                               -> append(H0, [A-X], H1), F1 = [X|F0]
+                               ;  append(H0, [A-none], H1), F1 = F0 ),
+          Atoms, []-[], Hs-_).
+
 fl_hyps([], [], _, S, S, []).
 fl_hyps([H-F|Hs], [R|Rs], D, S0, S, [N|Ns]) :-
     fl_emit(D, R, H, F, as, S0, S1, N),
@@ -1240,7 +1478,10 @@ hoist_cands(rule(R, C, Ps, Ms2), Ms, Ls, Cs) :- !,
         node_labels(rule(R, C, Ps, Ms2), NL),
         \+ ( member(X, NL), memberchk(X, Ls) )
     ->  Cs = [rule(R, C, Ps, Ms2)]
-    ;   ( eig_label(R, E) -> Ls1 = [E|Ls] ; Ls1 = Ls ),
+    ;   (   eig_label(R, E) -> Ls1 = [E|Ls]
+        ;   R = geo(Nm, Inst), geo(Nm, Inst, Fr, _, _) -> append(Fr, Ls, Ls1)
+        ;   Ls1 = Ls
+        ),
         append(Ms2, Ms, Ms1),
         foldl([P, A0, A]>>( hoist_cands(P, Ms1, Ls1, C1), append(A0, C1, A) ), Ps, [], Cs)
     ).
@@ -1273,6 +1514,7 @@ fitch_rule(latex, andE2, '$ \\land E $').
 fitch_rule(latex, reit, 'R').
 fitch_rule(latex, trans, 'trans$_<$').
 fitch_rule(latex, conn(_, _), 'conn$_<$').
+fitch_rule(latex, geo(N, _), S) :- geo_name(fitch, N, S).
 fitch_rule(text, impI, '→I').
 fitch_rule(text, impE, '→E').
 fitch_rule(text, botE, '⊥E').
@@ -1283,6 +1525,7 @@ fitch_rule(text, andE2, '∧E').
 fitch_rule(text, reit, 'R').
 fitch_rule(text, trans, 'trans<').
 fitch_rule(text, conn(_, _), 'conn<').
+fitch_rule(text, geo(N, _), S) :- geo_name(text, N, S).
 fitch_rule(M, R, N) :-
     tense_rule(R, O, X), !,
     (   M == latex -> format(atom(N), '$\\mathbf{~w}$~w', [O, X])
@@ -1401,7 +1644,8 @@ fitch_text_line(fl(N, D, Role, Item, Flag, Just)) :-
 %   Tail  = open | cut | closed(Just) | split([Tree, ...])
 %   Just  = j(Rule, ReferencedItems)
 
-nkt_tree(Prems, Concl, Frame, MaxW, t(Init, Tail)) :-
+nkt_tree(Prems, Concl, Spec, MaxW, t(Init, Tail)) :-
+    frame_conds(Spec, Cs), frame_modes(Cs, Modes),
     findall(L, (member(X, [Concl|Prems]), item_label(X, L)), Ls0), sort(Ls0, Labels),
     length(Labels, N0),
     findall(ln(I, j(premiss, [])),
@@ -1413,15 +1657,25 @@ nkt_tree(Prems, Concl, Frame, MaxW, t(Init, Tail)) :-
     sort([ff(CL, CF)|T0], Sig0),
     findall(A-B, member(rel(A, B), Prems), R0), sort(R0, Rel0),
     Max is max(MaxW, N0),
-    tr_iterate(N0, Max, Frame, ts(Sig0, Rel0, Labels, []), Tail).
+    tr_modes(Modes, Cs, N0, Max, ts(Sig0, Rel0, Labels, []), Tail).
 
-tr_iterate(K, Max, Frame, S, Tail) :-
+% as the countermodel search: the next mode if no open branch and the bound
+% was reached
+tr_modes([Mode|Ms], Cs, N0, Max, S, Tail) :-
+    tr_iterate(N0, Max, fm(Cs, Mode), S, Tail0, Cut),
+    (   Ms \== [], Cut == true, \+ tr_has_open(t([], Tail0))
+    ->  tr_modes(Ms, Cs, N0, Max, S, Tail)
+    ;   Tail = Tail0
+    ).
+
+tr_iterate(K, Max, Frame, S, Tail, Cut) :-
     nb_setval(nkt_tcut, false),
     tr_build(Frame, K, S, t(Ls, T0)),
     Tree = t(Ls, T0),
-    (   ( tr_has_open(Tree) ; nb_getval(nkt_tcut, false) ; K >= Max )
-    ->  Tail = split1(Tree)
-    ;   K1 is K + 1, tr_iterate(K1, Max, Frame, S, Tail)
+    nb_getval(nkt_tcut, Cut0),
+    (   ( tr_has_open(Tree) ; Cut0 == false ; K >= Max )
+    ->  Tail = split1(Tree), Cut = Cut0
+    ;   K1 is K + 1, tr_iterate(K1, Max, Frame, S, Tail, Cut)
     ).
 
 tr_has_open(t(_, open)) :- !.
@@ -1435,14 +1689,15 @@ tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), t([ln(I, J)|Lines], Tail)) :-
     tr_det(Frame, Sig, Rel, I, J), !,
     tr_add(I, Sig, Rel, Sig1, Rel1),
     tr_build(Frame, K, ts(Sig1, Rel1, Ls, Eqs), t(Lines, Tail)).
-tr_build(kl, K, ts(Sig, Rel, Ls, Eqs), t([], split([T1, T2, T3]))) :-
+tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), t([], split([T1, T2, T3]))) :-
+    fhas(Frame, conn),
     member(X, Ls), member(Y, Ls), X @< Y,
     \+ memberchk(X-Y, Rel), \+ memberchk(Y-X, Rel), !,
     J = j(conn, []),
-    tr_branch(kl, K, ts(Sig, Rel, Ls, Eqs), r(X, Y), J, T1),
-    tr_branch(kl, K, ts(Sig, Rel, Ls, Eqs), r(Y, X), J, T2),
+    tr_branch(Frame, K, ts(Sig, Rel, Ls, Eqs), r(X, Y), J, T1),
+    tr_branch(Frame, K, ts(Sig, Rel, Ls, Eqs), r(Y, X), J, T2),
     cm_merge(Y, X, st(Sig, Rel, Ls, Eqs), st(Sig3, Rel3, Ls3, Eqs3)),
-    tr_build(kl, K, ts(Sig3, Rel3, Ls3, Eqs3), t(L3, Tl3)),
+    tr_build(Frame, K, ts(Sig3, Rel3, Ls3, Eqs3), t(L3, Tl3)),
     T3 = t([ln(eq(Y, X), J)|L3], Tl3).
 tr_build(Frame, K, S, t([], split([T1, T2]))) :-
     S = ts(Sig, _, _, _),
@@ -1464,7 +1719,23 @@ tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), Tree) :-
     ->  Tree = t([], cut)
     ;   tr_pick(Frame, K, Opts, Tree)
     ).
+tr_build(Frame, K, ts(Sig, Rel, Ls, Eqs), Tree) :-
+    frame_need(Frame, Rel, Ls, Need), !,
+    findall(Opt, tr_need_option(Need, K, ts(Sig, Rel, Ls, Eqs), Opt), Opts),
+    (   Opts == []
+    ->  Tree = t([], cut)
+    ;   tr_pick(Frame, K, Opts, Tree)
+    ).
 tr_build(_, _, _, t([], open)).
+
+% a frame condition met by a new point or by an existing one
+tr_need_option(Need, K, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig, Rel1, Ls1, Eqs))) :-
+    need_option(Need, K, Ls, Eqs, nkt_tcut, opt(New, Edges, RN, Refs, Note)),
+    ord_union(Ls, New, Ls1),
+    exclude([E]>>memberchk(E, Rel), Edges, Edges1),
+    Edges1 \== [],
+    foldl([E, R0, R1]>>ord_add_element(R0, E, R1), Edges1, Rel, Rel1),
+    findall(ln(r(A, B), j(RN, Refs, Note)), member(A-B, Edges1), Lines).
 
 tr_branch(Frame, K, ts(Sig, Rel, Ls, Eqs), I, J, t([ln(I, J)|Lines], Tail)) :-
     tr_add(I, Sig, Rel, Sig1, Rel1),
@@ -1488,7 +1759,7 @@ tr_wit_option(_, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt([ln(SY, j(RN
     \+ memberchk(SY, Sig),
     ord_add_element(Sig, SY, Sig1).
 tr_wit_option(Frame, _, Dir, L, S, RN, Y-SY, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig1, Rel1, Ls, Eqs))) :-
-    Frame \== kl,
+    \+ strict_linear(Frame),
     member(Y, Ls), \+ related(Dir, Y, L, Rel), edge(Dir, Y, L, E), E = A-B,
     ord_add_element(Rel, E, Rel1), ord_add_element(Sig, SY, Sig1),
     format(atom(Note), 'existing point ~w', [Y]),
@@ -1511,11 +1782,12 @@ wit_rule(ff(_, g(_)), 'FG').
 tr_closed(_, Sig, _, j('×', [tt(L, bot)])) :- memberchk(tt(L, bot), Sig), !.
 tr_closed(_, Sig, _, j('×', [tt(L, F), ff(L, F)])) :-
     member(ff(L, F), Sig), memberchk(tt(L, F), Sig), !.
-tr_closed(kl, _, Rel, j(irreflexivity, [r(A, A)])) :- member(A-A, Rel), !.
+tr_closed(Frame, _, Rel, j(irreflexivity, [r(A, A)])) :-
+    strict_linear(Frame), member(A-A, Rel), !.
 
 % deterministic rules, one new line at a time
 tr_det(Frame, _, Rel, r(A, C), j(trans, [r(A, B), r(B, C)])) :-
-    Frame \== kt,
+    fhas(Frame, trans),
     member(A-B, Rel), member(B-C, Rel), \+ memberchk(A-C, Rel), !.
 tr_det(_, Sig, Rel, I, J) :-
     member(S, Sig), tr_det1(S, Rel, I, J),
@@ -1718,6 +1990,9 @@ tl_just(j(R, Is), M, S) :-
 tl_rule(trans, '\\mathrm{trans}') :- !.
 tl_rule(conn, '\\mathrm{conn}') :- !.
 tl_rule(irreflexivity, '\\mbox{irreflexivity}') :- !.
+tl_rule('ser_R', '\\mathrm{ser}_R') :- !.
+tl_rule('ser_L', '\\mathrm{ser}_L') :- !.
+tl_rule('dens<', '\\mathrm{dens}_<') :- !.
 tl_rule(R, S) :-
     atom_chars(R, Cs),
     foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '{\\to}', A1)
@@ -1778,7 +2053,11 @@ nkt(S, Opts0, result(CM, Proof)) :-
             ;   format('    Proof found but REJECTED by the checker.~n'),
                 Proof = rejected(P)
             )
-        ;   format('    No proof found within the depth bound.~n'),
+        ;   (   nkt_limit_reached
+            ->  option(inferences(Lim), Opts, 30000000),
+                format('    No proof found within the inference bound (~D).~n', [Lim])
+            ;   format('    No proof found within the depth bound.~n')
+            ),
             Proof = none
         )
     ).
@@ -1812,32 +2091,61 @@ print_text_output(Prems, P, Opts) :-
         )
     ).
 
-normalize_opts(O0, O, Frame) :-
-    (   memberchk(system(kl), O0)
-    ->  Frame = kl, union(O0, [trans, conn], O)
-    ;   memberchk(trans, O0)
-    ->  Frame = trans, O = O0
-    ;   Frame = kt, O = O0
-    ).
+% normalize_opts(+Opts0, -Opts, -Conds): system(kl) adds trans and conn,
+% ser adds ser_r and ser_l; Conds are the frame conditions (section 4a)
+normalize_opts(O0, O, Cs) :-
+    (   memberchk(system(kl), O0) -> union(O0, [trans, conn], O1) ; O1 = O0 ),
+    (   memberchk(ser, O1) -> union(O1, [ser_r, ser_l], O2) ; O2 = O1 ),
+    (   memberchk(conn, O2) -> union(O2, [trans], O) ; O = O2 ),
+    findall(C, ( member(C, [trans, conn, ser_r, ser_l, dens]), memberchk(C, O) ), Cs0),
+    frame_conds(Cs0, Cs).
 
-frame_name(kt, 'N(Kt)').
-frame_name(trans, 'N(Kt) + trans<').
-frame_name(kl, 'N(Kl)').
+% names and descriptions, built from the conditions
+frame_name(Spec, Name) :-
+    frame_conds(Spec, Cs),
+    (   memberchk(conn, Cs) -> B = 'N(Kl)'
+    ;   memberchk(trans, Cs) -> B = 'N(Kt) + trans<'
+    ;   B = 'N(Kt)'
+    ),
+    findall(X, ( member(C-X, [ser_r-' + ser_R', ser_l-' + ser_L', dens-' + dens<']),
+                 memberchk(C, Cs) ), Xs),
+    atomic_list_concat([B|Xs], Name).
 
-frame_desc(kt, 'Kt frame, no condition on <').
-frame_desc(trans, 'transitive frame').
-frame_desc(kl, 'strict linear order').
+frame_extras(Cs, Ex) :-
+    findall(X, ( member(C-X, [ser_r-'no last point', ser_l-'no first point', dens-'dense']),
+                 memberchk(C, Cs) ), Xs),
+    (   Xs == [] -> Ex = '' ; atomic_list_concat(Xs, ', ', X0), format(atom(Ex), ' (~w)', [X0]) ).
 
-frame_class(kt, 'every frame').
-frame_class(trans, 'every transitive frame').
-frame_class(kl, 'every strict linear order').
+frame_desc(Spec, model(_, R, _, _), D) :-
+    frame_conds(Spec, Cs), frame_extras(Cs, Ex),
+    (   memberchk(conn, Cs)
+    ->  (   member(W-W, R)
+        ->  B = 'finite linear order with clusters'
+        ;   B = 'strict linear order'
+        )
+    ;   memberchk(trans, Cs) -> B = 'transitive frame'
+    ;   B = 'Kt frame, no condition on <'
+    ),
+    atom_concat(B, Ex, D).
+
+frame_class(Spec, D) :-
+    frame_conds(Spec, Cs), frame_extras(Cs, Ex),
+    (   memberchk(conn, Cs) -> B = 'every strict linear order'
+    ;   memberchk(trans, Cs) -> B = 'every transitive frame'
+    ;   B = 'every frame'
+    ),
+    atom_concat(B, Ex, D).
 
 report_cm(CM, Frame) :- report_cm(CM, Frame, text).
 
 report_cm(countermodel(M), Frame, Out) :- !,
-    frame_desc(Frame, FD),
+    frame_desc(Frame, M, FD),
     format('    Countermodel (~w):~n', [FD]),
-    print_model(M, Out).
+    print_model(M, Out),
+    (   M = model(_, R, _, _), member(W-W, R), frame_conds(Frame, Cs), memberchk(conn, Cs)
+    ->  format('      A point w with w < w stands for a cluster. Bulldozing (Segerberg,~n      Burgess) turns the model into a strict linear order with the same~n      conditions in which the same labeled formulas are true.~n')
+    ;   true
+    ).
 report_cm(closed, Frame, _) :- !,
     frame_class(Frame, FC),
     format('    The countermodel tree closes: valid in ~w.~n', [FC]).

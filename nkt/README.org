@@ -27,7 +27,37 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 - Labeled formulas =b : φ=, relational formulas =b < c=
 - Rules: →I, →E, ⊥E (fig. 4.1), GI, GE, HI, HE (fig. 4.1),
   ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2), trans< and conn< (fig. 4.3).
+- Extensions of N(Kl) (section 4.2.3): ser_R and ser_L (time without
+  last or first point), dens< (dense time). Each discharges relational
+  assumptions and introduces an eigenlabel (flagged in Fitch proofs):
+  ser_R: from b : A derived under [b1 < b2], b2 fresh, conclude b : A;
+  dens<: from b1 < b2 and b : A derived under [b1 < b'] [b' < b2], b'
+  fresh, conclude b : A.
 - Option =tl=: McTaggart's unsound rule ∧I_TL (for the JHAP article).
+
+** Rules and frames as data
+
+The relational rules (ser_R, ser_L, dens<) form a table =geo/5=:
+premisses, branches with their discharged relational assumptions,
+eigenlabels. The proof search, the checker and the three renderers
+(bussproofs, Fitch, text) read only this table. The frame conditions
+used by the countermodel trees and the model checker are another list
+(=trans=, =conn=, =ser_r=, =ser_l=, =dens=). A module for modal logic
+(Simpson, Viganò: reflexivity, symmetry, euclideanness, seriality) adds
+lines to both tables.
+
+** Countermodels with clusters
+
+A finite strict linear order has a first and a last point, and it is not
+dense. Countermodels for time without end, or dense, are therefore
+searched among finite linear orders in which some points are reflexive:
+such a point stands for a cluster. Bulldozing (Segerberg 1970, Burgess
+1984) replaces each cluster by copies of Z (of Q for dense time) and
+gives a strict linear order with the same conditions in which the same
+labeled formulas are true, provided the relational premisses are
+acyclic (this is checked). For N(Kl) itself the search first looks for a
+strict finite countermodel, as before, and turns to clusters only if none
+is found: =x : ¬(F⊤ ∧ GF⊤)= (true at the start of ω) is refuted this way.
 
 Syntax: Unicode (=¬ ∧ ∨ → ⊥ ⊢=) or ASCII (=~ & | => # |-=, as G4+;
 =->= is also accepted).
@@ -57,9 +87,24 @@ not as good as qtree's, so the tree is given as source only and is not
 rendered by Ctrl-M. =output(text)= prints Unicode trees and Fitch
 proofs for the terminal instead.
 
-Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
-=lemma(S)=, =max_depth(N)= (30), =max_worlds(N)= (7), =latex(false)=,
-=output(text)=, =tree(false)=, =fitch(false)=, =trans_place(use)=.
+Options: =system(kt)= (default), =trans=, =system(kl)=, =ser_r=,
+=ser_l=, =ser= (both), =dens=, =tl=, =lemma(S)=, =max_depth(N)= (30),
+=max_worlds(N)= (7), =inferences(N)= (30 000 000), =geo_max(N)= (4),
+=latex(false)=, =output(text)=, =tree(false)=, =fitch(false)=,
+=trans_place(use)=.
+
+#+begin_src prolog
+?- nkt("|- b : FQ => FFQ", [system(kl), dens]).
+?- nkt("|- b : GQ => FQ", [system(kl), ser_r]).
+?- nkt("|- x : FQ => FFQ", [system(kl), ser]).   % countermodel with clusters
+#+end_src
+
+The proof search is bounded by the depth (=max_depth=), by the number of
+applications of ser_R, ser_L and dens< on a branch (=geo_max=), and by a
+number of inferences (=inferences=): with these rules a failing search
+creates new points and could otherwise run for a very long time. The
+inference bound also holds in SWI-Tinker (WebAssembly), where time limits
+are not reliable.
 
 By default every application of trans< is moved down the proof as far as
 its relational premisses remain available, which is the placement of the
@@ -130,6 +175,9 @@ corresponding tag. The list of pages is in =site/site.pl=.
 - =tests/test_linear.pl= — 57 instances of schemas characteristic of
   linear time (=tests/linear_cases.pl=), proved with conn< and trans<
 - =tests/test_checker.pl= — faulty proofs that must be rejected
+- =tests/test_extensions.pl= — ser_R, ser_L, dens<: the axioms SER and
+  DENS derived (Volpe's derivation of DENS_R is found as such), refuted
+  without their rule, countermodels with clusters
 - =tests/test_fitch.pl= — every reference of a Fitch proof points to a
   visible line or to a closed subproof
 - =tests/test_golden.pl= — the bussproofs code of the published proofs
@@ -147,11 +195,20 @@ corresponding tag. The list of pages is in =site/site.pl=.
   bounds.
 - Countermodels are the smallest found within the bound, not
   necessarily the ones given in the article.
+- ser_R, ser_L and dens< are tried only when the goal or the hypotheses
+  call for them (an F- or P-goal, a G- or H-hypothesis), at most
+  =geo_max= times on a branch.
+- Discrete time (the relation ⊳ of section 4.2.3) is not yet implemented.
 - With ∧I_TL, detours (∧I_TL followed by ∧E) are found only for the
   pattern of the article's section A.8 or through =lemma(S)=.
 
 * Changelog
 
+- 0.11.0 (2026-10-15) — extensions of N(Kl) from Volpe's section 4.2.3:
+  ser_R, ser_L, dens<; relational rules and frame conditions as tables
+  (ready for a modal module); countermodels with clusters (bulldozing),
+  also for N(Kl) when no strict countermodel exists; inference bound on
+  the proof search; =tests/test_extensions.pl=.
 - 0.10.0 (2026-10-15) — =make site=: the countermodel tree of each page
   is typeset by LaTeX with qtree and shown as an SVG image, with its PDF
   and its source (needs pdflatex, the standalone and qtree packages, and

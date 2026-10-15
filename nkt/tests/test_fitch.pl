@@ -16,6 +16,10 @@ fitch_case("⊢ x : ((Q → R) → Q) → Q", []).
 fitch_case("⊢ x : FQ ∧ FR → F(Q ∧ R) ∨ F(Q ∧ FR) ∨ F(FQ ∧ R)", [system(kl)]).
 fitch_case("⊢ x : PFQ → Q ∨ PQ ∨ FQ", [system(kl)]).
 fitch_case("b : Q, c : ¬Q ⊢ x : R", [tl]).
+fitch_case("⊢ b : F(A ∨ ¬A)", [system(kl), ser_r]).
+fitch_case("⊢ b : HQ → PQ", [system(kl), ser_l]).
+fitch_case("⊢ b : FQ → FFQ", [system(kl), dens]).
+fitch_case("⊢ b : HHQ → HQ", [system(kl), dens]).
 
 fitch_lines(S, O, Lines) :-
     norm(O, O1), nkt_parse(S, Ps, C), nkt_prove(Ps, C, O1, P),
