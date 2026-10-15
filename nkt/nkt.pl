@@ -90,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.8.0').
+nkt_version('0.9.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -108,10 +108,10 @@ is_and(and(A, B), A, B).
 % 2. PARSER
 % =========================================================================
 
-nkt_parse(Text, Premises, Conclusion) :-
+nkt_parse(Text, Premisses, Conclusion) :-
     text_chars(Text, Cs),
     tokens(Cs, Toks),
-    (   phrase(sequent(Premises, Conclusion), Toks)
+    (   phrase(sequent(Premisses, Conclusion), Toks)
     ->  true
     ;   throw(error(syntax_error(nkt_sequent), Text))
     ).
@@ -166,10 +166,10 @@ id_char('\'').
 id_rest([C|Cs], [C|R], Cs1) :- id_char(C), !, id_rest(Cs, R, Cs1).
 id_rest(Cs, [], Cs).
 
-sequent(Ps, C) --> premises(Ps), [turn], item(C), { C = lf(_, _) }.
+sequent(Ps, C) --> premisses(Ps), [turn], item(C), { C = lf(_, _) }.
 sequent([], C) --> [turn], item(C), { C = lf(_, _) }.
 
-premises([P|Ps]) --> item(P), ( [comma] -> premises(Ps) ; { Ps = [] } ).
+premisses([P|Ps]) --> item(P), ( [comma] -> premisses(Ps) ; { Ps = [] } ).
 
 item(rel(A, B)) --> [id(A), lt, id(B)], !.
 item(lf(L, F)) --> [id(L), colon], form(F).
@@ -475,10 +475,10 @@ verify_countermodel(Frame, M, Prems, Concl) :-
 % 5. PROOF SEARCH in N(Kt) (+ trans<, conn<, ∧I_TL)
 % =========================================================================
 % Proof terms:
-%   prem(C)                  open premise (C = lf(L,F) or rel(A,B))
+%   prem(C)                  open premiss (C = lf(L,F) or rel(A,B))
 %   asm(C, N)                assumption discharged by the rule marked N
-%   lemma(Name, C, Proof)    a proved lemma used as a premise
-%   rule(R, C, Premises, Marks)   Marks = [] or [N]
+%   lemma(Name, C, Proof)    a proved lemma used as a premiss
+%   rule(R, C, Premisses, Marks)   Marks = [] or [N]
 %   R in impI, impE, botE, andI, andI_TL, andE1, andE2, pI, fI,
 %        pE(C), fE(C), trans, conn(A,B)
 %
@@ -755,7 +755,7 @@ wrap_trans([tw(R1, R2, N)|Ws], In, rule(trans, C, [R1, R2, P1], [N])) :-
 % at T and every hypothesis at T also at S. Each transported formula is one
 % application of conn<, whose branches (i) and (ii) reuse the proofs found
 % once (weakening). In case (iii), a goal T : A may also be proved at S and
-% transported by a last conn< (premise S : A): this is how the relations of
+% transported by a last conn< (premiss S : A): this is how the relations of
 % S are put to use for T.
 conn_rule(G0, C, D, P) :-
     C = c(H, R, U, Hi, O),
@@ -804,7 +804,7 @@ conn_layer(m(Fr, To, _F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
 
 % -------------------------------------------------------------------------
 % lower_trans(+Proof, -Proof1): every application of trans< is moved down
-% the proof as far as its two relational premises remain available, i.e.
+% the proof as far as its two relational premisses remain available, i.e.
 % until the rule that discharges one of them (or the root). This is the
 % placement used in the appendix of the JHAP article (trans< just above
 % the FE that discharges x < t). Two applications that discharge the same
@@ -832,7 +832,7 @@ float_prem(Ms, P, P1, Pass) :-
     split_ws(Ws, Ms, Blocked, Pass),
     wrap_ws(Blocked, Core, P1).
 
-% a wrapper is blocked here if one of its premises is discharged by this
+% a wrapper is blocked here if one of its premisses is discharged by this
 % rule, or depends on a blocked wrapper
 split_ws([], _, [], []).
 split_ws([W|Ws], B, Bl, Pa) :-
@@ -903,9 +903,9 @@ renumber(rule(R, C, Ps0, Ms0), Map, rule(R, C, Ps, Ms)) :-
 % =========================================================================
 % 7. INDEPENDENT PROOF CHECKER
 % =========================================================================
-% nkt_check(+Proof, +Premises, +Opts): every rule application is correct,
+% nkt_check(+Proof, +Premisses, +Opts): every rule application is correct,
 % the side conditions of PE/FE hold, all marks are discharged, and the
-% open assumptions are among the premises.
+% open assumptions are among the premisses.
 
 nkt_check(Proof, Prems, Opts) :-
     check(Proof, Opts, _, Open),
@@ -1142,7 +1142,7 @@ infc(5, 'QuinaryInfC').
 nkt_fitch_lines(Prems, Proof, Lines) :-
     length(Prems, NP),
     numlist_roles(NP, Roles),
-    foldl(fl_premise, Prems, Roles, s(1, [], []), S1),
+    foldl(fl_premiss, Prems, Roles, s(1, [], []), S1),
     fl_proof(Proof, 1, S1, s(_, Rev, _), _),
     reverse(Rev, Lines).
 
@@ -1150,7 +1150,7 @@ numlist_roles(0, []) :- !.
 numlist_roles(1, [hyp]) :- !.
 numlist_roles(N, [hyp_first|Rs]) :- N1 is N - 2, length(M, N1), maplist(=(hyp_mid), M), append(M, [hyp_last], Rs).
 
-fl_premise(C, Role, S0, S) :-
+fl_premiss(C, Role, S0, S) :-
     fl_emit(1, Role, C, none, pr, S0, S1, N),
     fl_add(C, N, S1, S).
 
@@ -1164,7 +1164,7 @@ fl_proof(P, _, S, S, L) :-
     concl(P, C), S = s(_, _, Ctx), memberchk(av(C, L), Ctx), !.
 fl_proof(lemma(_, _, P), D, S0, S, L) :- !,
     fl_proof(P, D, S0, S, L).
-fl_proof(prem(C), D, S0, S, L) :- !,             % premise not listed: show it
+fl_proof(prem(C), D, S0, S, L) :- !,             % premiss not listed: show it
     fl_emit(D, plain, C, none, pr, S0, S1, L), fl_add(C, L, S1, S).
 fl_proof(asm(C, _), D, S0, S, L) :- !,
     fl_emit(D, plain, C, none, as, S0, S1, L), fl_add(C, L, S1, S).
@@ -1404,7 +1404,7 @@ fitch_text_line(fl(N, D, Role, Item, Flag, Just)) :-
 nkt_tree(Prems, Concl, Frame, MaxW, t(Init, Tail)) :-
     findall(L, (member(X, [Concl|Prems]), item_label(X, L)), Ls0), sort(Ls0, Labels),
     length(Labels, N0),
-    findall(ln(I, j(premise, [])),
+    findall(ln(I, j(premiss, [])),
             ( member(P, Prems), ( P = lf(L, F) -> I = tt(L, F) ; P = rel(A, B), I = r(A, B) ) ),
             Init0),
     Concl = lf(CL, CF),
@@ -1618,7 +1618,7 @@ item_text(ff(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), FS), atom_concat('F  '
 item_text(r(A, B), S) :- format(atom(S), '   ~w < ~w', [A, B]).
 item_text(eq(Y, X), S) :- format(atom(S), '   ~w = ~w', [Y, X]).
 
-just_text(j(premise, []), _, premise) :- !.
+just_text(j(premiss, []), _, premiss) :- !.
 just_text(j(conclusion, []), _, 'denied conclusion') :- !.
 just_text(J, M, T) :- just_refs(J, M, T).
 
@@ -1640,33 +1640,38 @@ asciify(A, B) :-
 map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 
 
-% ---- LaTeX (nested arrays: MathJax without extension, LaTeX without package)
-% The block is delimited by the comment lines "% countermodel tree" and
-% "% end countermodel tree", which SWI-Tinker's Ctrl-M looks for.
+% ---- LaTeX (qtree)
+% The tree is given as LaTeX source for the qtree package (\usepackage{qtree}),
+% between the comment lines "% qtree: begin" and "% qtree: end". It is not
+% rendered by MathJax (which has no qtree): only the source is printed.
+% Each node of the qtree is a maximal non-branching segment of the tree,
+% typeset as a tabular (line number, signed formula, justification).
 
 nkt_tree_latex(Tree, S) :-
     flag(nkt_tline, _, 1),
-    tl_node(Tree, [], A),
-    format(string(S), '% countermodel tree~n~w~n% end countermodel tree~n', [A]).
+    tl_node(Tree, [], 1, A),
+    format(string(S), '% qtree: begin (\\usepackage{qtree})~n\\Tree ~w~n% qtree: end~n', [A]).
 
-% a node: its lines (following split1 chains), then its tail
-tl_node(T, M0, A) :-
+% tl_node(+Tree, +Map, +Depth, -Atom)
+tl_node(T, M0, D, A) :-
     tl_rows(T, M0, Rows, Tail, M),
     atomic_list_concat(Rows, '', RowsA),
+    tl_indent(D, Ind),
+    sub_atom(Ind, 1, _, 0, Pad),
+    format(atom(Label), '{\\begin{tabular}[t]{rll}~n~w~w\\end{tabular}}', [RowsA, Pad]),
     (   Tail = split(Ts)
-    ->  length(Ts, K),
-        tl_arrows(K, Arrows),
-        maplist([Ti, Ai]>>tl_node(Ti, M, Ai), Ts, As),
-        atomic_list_concat(As, ' & ', Kids),
-        length(Cs, K), maplist(=(c), Cs), atomic_list_concat(Cs, '@{\\qquad}', Spec),
-        format(atom(Below), '\\\\[2pt]~n\\begin{array}[t]{~w}~n~w \\\\~n~w~n\\end{array}', [Spec, Arrows, Kids])
-    ;   Below = ''
-    ),
-    format(atom(A), '\\begin{array}[t]{c}~n\\begin{array}[t]{rll}~n~w\\end{array}~w~n\\end{array}', [RowsA, Below]).
+    ->  D1 is D + 1, tl_indent(D1, Ind1),
+        maplist([Ti, Ai]>>tl_node(Ti, M, D1, Ai), Ts, As),
+        atomic_list_concat(As, Ind1, Kids0),
+        format(atom(Kids), '~w~w', [Ind1, Kids0]),
+        format(atom(A), '[.~w~w~w]', [Label, Kids, Ind])
+    ;   D =:= 1
+    ->  format(atom(A), '[.~w ]', [Label])
+    ;   A = Label
+    ).
 
-tl_arrows(2, '\\swarrow & \\searrow') :- !.
-tl_arrows(3, '\\swarrow & \\downarrow & \\searrow') :- !.
-tl_arrows(K, A) :- length(L, K), maplist(=('\\downarrow'), L), atomic_list_concat(L, ' & ', A).
+tl_indent(D, Ind) :-
+    N is 2*D, length(L, N), maplist(=(' '), L), atomic_list_concat(['\n'|L], Ind).
 
 tl_rows(t(Ls, Tail), M0, Rows, TailOut, M) :-
     tl_lines(Ls, M0, M1, R1),
@@ -1675,12 +1680,12 @@ tl_rows(t(Ls, Tail), M0, Rows, TailOut, M) :-
     ;   Tail = closed(j(_, Is))
     ->  findall(N, ( member(I, Is), map_lookup(I, M1, N) ), Ns),
         atomic_list_concat(Ns, ',', NS),
-        format(atom(R), ' & \\times & \\mbox{closed: ~w} \\\\~n', [NS]),
+        format(atom(R), ' & $\\times$ & closed: ~w \\\\~n', [NS]),
         R2 = [R], TailOut = closed, M = M1
     ;   Tail == open
-    ->  R2 = [' & \\circ & \\mbox{open: countermodel} \\\\\n'], TailOut = open, M = M1
+    ->  R2 = [' & $\\circ$ & open: countermodel \\\\\n'], TailOut = open, M = M1
     ;   Tail == cut
-    ->  R2 = [' & \\ldots & \\mbox{size bound reached} \\\\\n'], TailOut = cut, M = M1
+    ->  R2 = [' & $\\ldots$ & size bound reached \\\\\n'], TailOut = cut, M = M1
     ;   R2 = [], TailOut = Tail, M = M1
     ),
     append(R1, R2, Rows).
@@ -1690,7 +1695,7 @@ tl_lines([ln(I, J)|Ls], M0, M, [R|Rs]) :-
     flag(nkt_tline, N, N + 1),
     tl_item(I, IS),
     tl_just(J, M0, JS),
-    format(atom(R), '~w & ~w & ~w \\\\~n', [N, IS, JS]),
+    format(atom(R), '~w & $~w$ & $~w$ \\\\~n', [N, IS, JS]),
     map_add(I, N, M0, M1),
     tl_lines(Ls, M1, M, Rs).
 
@@ -1699,7 +1704,7 @@ tl_item(ff(L, F), S) :- fmt_item(latex, lf(L, F), FS), atom_concat('\\mathrm{F}\
 tl_item(r(A, B), S) :- fmt_item(latex, rel(A, B), RS), atom_concat('\\phantom{\\mathrm{T}}\\;\\; ', RS, S).
 tl_item(eq(Y, X), S) :- format(atom(S), '\\phantom{\\mathrm{T}}\\;\\; ~w = ~w', [Y, X]).
 
-tl_just(j(premise, []), _, '\\mbox{premise}') :- !.
+tl_just(j(premiss, []), _, '\\mbox{premiss}') :- !.
 tl_just(j(conclusion, []), _, '\\mbox{denied conclusion}') :- !.
 tl_just(j(R, Is, Note), M, S) :- !,
     tl_just(j(R, Is), M, S0), format(atom(S), '~w\\ \\mbox{(~w)}', [S0, Note]).
@@ -1752,7 +1757,7 @@ nkt(S, Opts0, result(CM, Proof)) :-
     report_cm(CM, Frame, Out),
     (   ( Out == text ; option(tree(false), Opts) ) -> true
     ;   nkt_tree(Prems, Concl, Frame, MaxW, TreeL), nkt_tree_latex(TreeL, TL),
-        format('~n--- Countermodel tree (LaTeX) ---~n~n~w~n', [TL])
+        format('~n--- Countermodel tree (LaTeX, qtree) ---~n~n~w~n', [TL])
     ),
     (   CM = countermodel(_), \+ memberchk(tl, Opts)
     ->  frame_name(Frame, FN2),
@@ -1929,7 +1934,7 @@ html_entry(S, entry(Title, Seq, Opts0, Note), PO) :-
         nkt_prove(Prems, Concl, Opts, P),
         nkt_check(P, Prems, Opts)
     ->  (   CM = countermodel(_)
-        ->  format(S, '<p class="verdict">Derivable with ∧I<sub>TL</sub>, although the countermodel above shows that the premises do not entail the conclusion: ∧I<sub>TL</sub> does not preserve truth.</p>~n', [])
+        ->  format(S, '<p class="verdict">Derivable with ∧I<sub>TL</sub>, although the countermodel above shows that the premisses do not entail the conclusion: ∧I<sub>TL</sub> does not preserve truth.</p>~n', [])
         ;   format(S, '<p class="verdict">Derivation found and checked:</p>~n', [])
         ),
         forall(sub_lemma(P, Nm, C, PL),

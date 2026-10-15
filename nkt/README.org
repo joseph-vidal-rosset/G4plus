@@ -46,13 +46,15 @@ atom cannot begin with an uppercase P, F, H or G.
 #+end_src
 
 Output. By default (=output(latex)=), as G4+: the countermodel tree
-and the verdict in plain ASCII, the countermodel tree again in LaTeX
-(nested =array= environments, between the lines =% countermodel tree=
-and =% end countermodel tree=: MathJax renders it without extension,
-LaTeX without package), then the proofs as raw LaTeX under the
+and the verdict in plain ASCII, the countermodel tree again as LaTeX
+source for the =qtree= package (between the lines =% qtree: begin= and
+=% qtree: end=; one qtree node per non-branching segment, typeset as a
+=tabular=), then the proofs as raw LaTeX under the
 headers =--- Natural Deduction (tree style) ---= (bussproofs) and
 =--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
-renders with Ctrl-M. =output(text)= prints Unicode trees and Fitch
+renders with Ctrl-M. MathJax has no qtree and its rendering of trees is
+not as good as qtree's, so the tree is given as source only and is not
+rendered by Ctrl-M. =output(text)= prints Unicode trees and Fitch
 proofs for the terminal instead.
 
 Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
@@ -60,7 +62,7 @@ Options: =system(kt)= (default), =trans=, =system(kl)=, =tl=,
 =output(text)=, =tree(false)=, =fitch(false)=, =trans_place(use)=.
 
 By default every application of trans< is moved down the proof as far as
-its relational premises remain available, which is the placement of the
+its relational premisses remain available, which is the placement of the
 appendix of the JHAP article; =trans_place(use)= keeps it where it is used.
 
 In the countermodel tree, =T b : φ= says that φ is true at b and
@@ -84,17 +86,6 @@ the standard operators locally, so that it is read correctly whatever
 was loaded before it; =make test= checks this (=tests/host_ops.pl=).
 Loading =nkt= does not change the output of the G4+ test suite (checked
 byte for byte).
-
-=tinker/tinker-countermodel.patch= adds to SWI-Tinker's =tinker.html=
-the rendering of the countermodel tree by Ctrl-M, before the proofs, and
-also when there is no proof (a refuted sequent):
-
-#+begin_src sh
-cd /usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker
-sudo cp tinker.html tinker.html.bak
-sudo patch --dry-run tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-countermodel.patch
-sudo patch tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-countermodel.patch
-#+end_src
 
 In SWI-Tinker, ASCII input is often easier to type:
 
@@ -160,6 +151,11 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.9.0 (2026-10-15) — the countermodel tree is given as LaTeX source
+  for qtree, not rendered by MathJax; the =tinker.html= patch of 0.8.0
+  is withdrawn.
+- 0.8.1 (2026-10-15) — "premiss" instead of "premise" throughout
+  (code, output, tests, documentation).
 - 0.8.0 (2026-10-15) — countermodel tree in LaTeX (nested arrays) for
   Ctrl-M, before the proofs; patch for SWI-Tinker's =tinker.html=.
 - 0.7.2 (2026-10-14) — ASCII output writes the conditional =>=, as G4+.

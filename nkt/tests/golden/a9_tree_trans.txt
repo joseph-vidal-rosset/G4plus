@@ -1,4 +1,4 @@
-    1   T  x : ¬P(Q ∧ FQ)                         premise
+    1   T  x : ¬P(Q ∧ FQ)                         premiss
     2   F  x : ¬(PQ ∧ FQ)                         denied conclusion
     3   T  x : PQ ∧ FQ                            F→ 2
     4   F  x : ⊥                                  F→ 2

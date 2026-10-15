@@ -2,7 +2,7 @@
 % Instances of schemas characteristic of linear time (Kl), each valid in
 % Kl and not in transitive frames, or needing conn< for its proof:
 % connectedness in F and P, FP and PF, Lemmon's axioms for G and H,
-% PA → H(PA ∨ A ∨ FA), sequents with relational premises, and the case
+% PA → H(PA ∨ A ∨ FA), sequents with relational premisses, and the case
 % where a witness coincides with the current point (eq_point).
 c(between,[rel(s,x),rel(x,t),lf(s,at('Q')),lf(t,at('R'))],lf(x,and(p(at('Q')),f(at('R'))))).
 c(between,[rel(s,x),rel(x,t),lf(s,at('R')),lf(t,at('R'))],lf(x,and(p(at('R')),f(at('R'))))).

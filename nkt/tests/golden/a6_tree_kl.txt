@@ -1,6 +1,6 @@
-    1   T  b : ¬(PQ ∧ FQ)                         premise
-    2      d < b                                  premise
-    3      b < c                                  premise
+    1   T  b : ¬(PQ ∧ FQ)                         premiss
+    2      d < b                                  premiss
+    3      b < c                                  premiss
     4   F  b : ¬Q                                 denied conclusion
     5      d < c                                  trans 2, 3
     6   T  b : Q                                  F→ 4

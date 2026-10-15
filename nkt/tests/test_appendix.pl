@@ -7,7 +7,7 @@
 
 :- begin_tests(appendix).
 
-% A.9: consistency premise derived from (Once) with trans<
+% A.9: consistency premiss derived from (Once) with trans<
 test(once_gives_consistency_with_trans) :-
     proves("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
 test(once_gives_consistency_tree_closes) :-
@@ -15,7 +15,7 @@ test(once_gives_consistency_tree_closes) :-
 % ... but not in N(Kt) without trans<
 test(once_consistency_not_in_kt) :-
     refuted("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", kt).
-% the consistency premise is not valid in Kt (nor in transitive frames)
+% the consistency premiss is not valid in Kt (nor in transitive frames)
 test(consistency_not_valid) :-
     refuted("⊢ x : ¬(PQ ∧ FQ)", kt),
     refuted("⊢ x : ¬(PQ ∧ FQ)", trans).
@@ -68,13 +68,19 @@ tree_case("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 tree_case("b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 tree_case("⊢ x : ¬(PQ ∧ FQ)", trans).
 
-% the LaTeX countermodel tree: delimited block, balanced arrays
+% the qtree countermodel tree: delimited block, balanced tabulars and
+% brackets, no blank line (a blank line breaks \Tree)
 test(latex_tree, [forall(tree_case(S, F))]) :-
     nkt_parse(S, Ps, C), nkt_tree(Ps, C, F, 7, T), nkt_tree_latex(T, L),
-    sub_string(L, 0, _, _, "% countermodel tree"),
-    sub_string(L, _, _, 0, "% end countermodel tree\n"),
-    aggregate_all(count, sub_string(L, _, _, _, "\\begin{array}"), NB),
-    aggregate_all(count, sub_string(L, _, _, _, "\\end{array}"), NE),
-    NB =:= NE, NB > 0.
+    sub_string(L, 0, _, _, "% qtree: begin"),
+    sub_string(L, _, _, 0, "% qtree: end\n"),
+    sub_string(L, _, _, _, "\\Tree [."),
+    \+ sub_string(L, _, _, _, "\n\n"),
+    aggregate_all(count, sub_string(L, _, _, _, "\\begin{tabular}"), NB),
+    aggregate_all(count, sub_string(L, _, _, _, "\\end{tabular}"), NE),
+    NB =:= NE, NB > 0,
+    aggregate_all(count, sub_string(L, _, _, _, "[."), NO),
+    aggregate_all(count, sub_string(L, _, _, _, "]\n"), NC),
+    NO =:= NC.
 
 :- end_tests(appendix).

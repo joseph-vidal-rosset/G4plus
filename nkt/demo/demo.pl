@@ -1,7 +1,7 @@
 :- encoding(utf8).
 :- use_module('../nkt').
 demo :- nkt_html('appendix-demo.html', [
-  entry('A.9 — Consistency premise from (Once), with trans&lt;',
+  entry('A.9 — Consistency premiss from (Once), with trans&lt;',
         "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]),
   entry('A.9 — Same sequent in N(Kt) without trans&lt;',
         "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", []),

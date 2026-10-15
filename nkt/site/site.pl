@@ -15,9 +15,9 @@
 
 % page(Slug, Section, Title, Sequent, Options, Note)
 page('a3-consistency-not-valid', 'A.3',
-     'The consistency premise is not valid in K<sub>t</sub>',
+     'The consistency premiss is not valid in K<sub>t</sub>',
      "⊢ x : ¬(PQ ∧ FQ)", [],
-     'McTaggart\'s consistency premise holds in every model where &lt; is asymmetric, but it is not a theorem of K<sub>t</sub>.').
+     'McTaggart\'s consistency premiss holds in every model where &lt; is asymmetric, but it is not a theorem of K<sub>t</sub>.').
 page('a5-mctaggart-derivation', 'A.5',
      'McTaggart\'s derivation, with the rule ∧I<sub>TL</sub>',
      "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl],
@@ -35,17 +35,17 @@ page('a8-tl-explosion', 'A.8',
      "b : Q, c : ¬Q ⊢ x : R", [tl],
      'From b : Q and c : ¬Q (a change in the sense of §442 of the Principles), ∧I<sub>TL</sub> gives x : Q ∧ ¬Q, hence x : ⊥.').
 page('a9-consistency-from-once', 'A.9',
-     'The consistency premise derived from (Once), with trans&lt;',
+     'The consistency premiss derived from (Once), with trans&lt;',
      "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans],
-     'The transitivity of time (trans&lt;) and the uniqueness of the event (Once) give McTaggart\'s consistency premise.').
+     'The transitivity of time (trans&lt;) and the uniqueness of the event (Once) give McTaggart\'s consistency premiss.').
 page('a9-once-not-enough-in-kt', 'A.9',
-     'Without trans&lt;, (Once) does not give the consistency premise',
+     'Without trans&lt;, (Once) does not give the consistency premiss',
      "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [],
      'In K<sub>t</sub>, where &lt; is subject to no condition, the inference fails.').
 page('a9-fuller-proof', 'A.9',
      'The fuller proof: (Once) at b, with Δ<sub>b</sub> as a lemma',
      "b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q", [trans, tl, lemma("b : ¬(PQ ∧ FQ)")],
-     'Every premise that is not a rule follows from McTaggart\'s own conception of time and of the event; only ∧I<sub>TL</sub> comes from elsewhere.').
+     'Every premiss that is not a rule follows from McTaggart\'s own conception of time and of the event; only ∧I<sub>TL</sub> comes from elsewhere.').
 
 make_site(Out, ArticleURL) :- make_site(Out, ArticleURL, '').
 

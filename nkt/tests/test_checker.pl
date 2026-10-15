@@ -12,7 +12,7 @@ test(tl_without_option, [fail]) :-
     nkt_prove(Ps, C, [tl], P),
     with_output_to(string(_), nkt_check(P, Ps, [])).
 
-% PE: the eigenlabel c occurs in an open premise
+% PE: the eigenlabel c occurs in an open premiss
 test(pe_not_fresh, [fail]) :-
     Bad = rule(pE(c), lf(b, bot),
                [ prem(lf(b, p(at('Q')))),
@@ -24,12 +24,12 @@ test(pe_not_fresh, [fail]) :-
     with_output_to(string(_),
         nkt_check(Bad, [lf(b, p(at('Q'))), lf(c, imp(at('Q'), bot))], [])).
 
-% GI: the eigenlabel occurs in an open premise
+% GI: the eigenlabel occurs in an open premiss
 test(gi_not_fresh, [fail]) :-
     Bad = rule(gI(c), lf(b, g(at('Q'))), [prem(lf(c, at('Q')))], [1]),
     with_output_to(string(_), nkt_check(Bad, [lf(c, at('Q'))], [])).
 
-% →E with premises at different labels
+% →E with premisses at different labels
 test(impe_labels, [fail]) :-
     Bad = rule(impE, lf(b, at('R')),
                [prem(lf(b, imp(at('Q'), at('R')))), prem(lf(c, at('Q')))], []),
@@ -42,7 +42,7 @@ test(trans_without_option, [fail]) :-
     nkt_prove(Ps, C, [trans], P),
     with_output_to(string(_), nkt_check(P, Ps, [])).
 
-% an open assumption that is not a premise
+% an open assumption that is not a premiss
 test(open_assumption, [fail]) :-
     nkt_check(asm(lf(b, at('Q')), 1), [], []).
 
