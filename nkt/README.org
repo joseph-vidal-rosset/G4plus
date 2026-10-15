@@ -37,7 +37,7 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
 
 ** Rules and frames as data
 
-The relational rules (ser_R, ser_L, dens<) form a table =geo/5=:
+The relational rules (ser_R, ser_L, dens<) form a table =geo_rule/2=:
 premisses, branches with their discharged relational assumptions,
 eigenlabels. The proof search, the checker and the three renderers
 (bussproofs, Fitch, text) read only this table. The frame conditions
@@ -204,6 +204,8 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.11.2 (2026-10-15) — no choicepoint left by the table of relational
+  rules under SWI-Prolog 10 (lookup by rule name only).
 - 0.11.1 (2026-10-15) — =nkt_prove/4= deterministic again (no choicepoint
   left by the inference bound).
 - 0.11.0 (2026-10-15) — extensions of N(Kl) from Volpe's section 4.2.3:

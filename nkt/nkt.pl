@@ -98,7 +98,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.11.1').
+nkt_version('0.11.2').
 
 % =========================================================================
 % 1. FORMULAS
@@ -588,7 +588,7 @@ acyclic_rels(Prems) :-
 %   rule(R, C, Premisses, Marks)   Marks = [] or [N]
 %   R in impI, impE, botE, andI, andI_TL, andE1, andE2, pI, fI,
 %        pE(C), fE(C), trans, conn(A,B),
-%        geo(Name, Instance)  a relational rule of the table geo/5 (5a)
+%        geo(Name, Instance)  a relational rule of the table geo_rule/2 (5a)
 %
 % Context: c(Hyps, Rels, Used, Hist, Opts)
 %   Hyps = [h(L, F, Proof)], Rels = [r(A, B, Proof)]
@@ -798,7 +798,7 @@ tl_clash(c(H, _, _, _, _), P) :-
              [rule(andE2, lf(Y, imp(A, bot)), [Conj], []),
               rule(andE1, lf(Y, A), [Conj], [])], []).
 % ---- 5a. relational rules as data -----------------------------------------
-% geo(Name, Vars, Fresh, Premisses, Branches): from the relational
+% geo_rule(Name, r(Vars, Fresh, Premisses, Branches)): from the relational
 % premisses, and from a derivation of the conclusion in each branch under
 % the relational assumptions of that branch (discharged), conclude it.
 % The labels in Fresh are eigenlabels: they occur neither in the
@@ -807,9 +807,16 @@ tl_clash(c(H, _, _, _, _), P) :-
 % A modal system would add here refl, symm, eucl, ser, ... in the same way;
 % the search, the checker and the renderers read only this table.
 
-geo(ser_r, [A, B], [B], [], [[rel(A, B)]]).
-geo(ser_l, [A, B], [A], [], [[rel(A, B)]]).
-geo(dens, [A, B, Z], [Z], [rel(A, B)], [[rel(A, Z), rel(Z, B)]]).
+geo_rule(ser_r, r([A, B], [B], [], [[rel(A, B)]])).
+geo_rule(ser_l, r([A, B], [A], [], [[rel(A, B)]])).
+geo_rule(dens, r([A, B, Z], [Z], [rel(A, B)], [[rel(A, Z), rel(Z, B)]])).
+
+% Lookup by name only, then unification: with several bound arguments,
+% SWI-Prolog 10 may index on another argument than the name and leave a
+% choicepoint.
+geo(Name, Vars, Fresh, Prems, Branches) :-
+    geo_rule(Name, Def), !,
+    Def = r(Vars, Fresh, Prems, Branches).
 
 % when to try a relational rule (the rule must be among the options)
 %   ser_R at L: L has no successor, and the goal is L : F... or there is a
