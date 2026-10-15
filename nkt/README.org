@@ -204,6 +204,8 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.11.1 (2026-10-15) — =nkt_prove/4= deterministic again (no choicepoint
+  left by the inference bound).
 - 0.11.0 (2026-10-15) — extensions of N(Kl) from Volpe's section 4.2.3:
   ser_R, ser_L, dens<; relational rules and frame conditions as tables
   (ready for a modal module); countermodels with clusters (bulldozing),

@@ -98,7 +98,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.11.0').
+nkt_version('0.11.1').
 
 % =========================================================================
 % 1. FORMULAS
@@ -601,7 +601,7 @@ nkt_prove(Prems, Concl, Opts0, Proof) :-
     normalize_opts(Opts0, Opts, _),
     option(inferences(Lim), Opts, 30000000),
     nb_setval(nkt_limit, false),
-    call_with_inference_limit(nkt_prove_(Prems, Concl, Opts, P), Lim, R),
+    call_with_inference_limit(nkt_prove_(Prems, Concl, Opts, P), Lim, R), !,
     (   R == inference_limit_exceeded
     ->  nb_setval(nkt_limit, true), fail
     ;   Proof = P
