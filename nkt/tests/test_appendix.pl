@@ -68,4 +68,13 @@ tree_case("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 tree_case("b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 tree_case("⊢ x : ¬(PQ ∧ FQ)", trans).
 
+% the LaTeX countermodel tree: delimited block, balanced arrays
+test(latex_tree, [forall(tree_case(S, F))]) :-
+    nkt_parse(S, Ps, C), nkt_tree(Ps, C, F, 7, T), nkt_tree_latex(T, L),
+    sub_string(L, 0, _, _, "% countermodel tree"),
+    sub_string(L, _, _, 0, "% end countermodel tree\n"),
+    aggregate_all(count, sub_string(L, _, _, _, "\\begin{array}"), NB),
+    aggregate_all(count, sub_string(L, _, _, _, "\\end{array}"), NE),
+    NB =:= NE, NB > 0.
+
 :- end_tests(appendix).

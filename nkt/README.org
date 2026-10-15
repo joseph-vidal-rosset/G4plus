@@ -46,7 +46,10 @@ atom cannot begin with an uppercase P, F, H or G.
 #+end_src
 
 Output. By default (=output(latex)=), as G4+: the countermodel tree
-and the verdict in plain ASCII, then the proofs as raw LaTeX under the
+and the verdict in plain ASCII, the countermodel tree again in LaTeX
+(nested =array= environments, between the lines =% countermodel tree=
+and =% end countermodel tree=: MathJax renders it without extension,
+LaTeX without package), then the proofs as raw LaTeX under the
 headers =--- Natural Deduction (tree style) ---= (bussproofs) and
 =--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
 renders with Ctrl-M. =output(text)= prints Unicode trees and Fitch
@@ -81,6 +84,17 @@ the standard operators locally, so that it is read correctly whatever
 was loaded before it; =make test= checks this (=tests/host_ops.pl=).
 Loading =nkt= does not change the output of the G4+ test suite (checked
 byte for byte).
+
+=tinker/tinker-countermodel.patch= adds to SWI-Tinker's =tinker.html=
+the rendering of the countermodel tree by Ctrl-M, before the proofs, and
+also when there is no proof (a refuted sequent):
+
+#+begin_src sh
+cd /usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker
+sudo cp tinker.html tinker.html.bak
+sudo patch --dry-run tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-countermodel.patch
+sudo patch tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-countermodel.patch
+#+end_src
 
 In SWI-Tinker, ASCII input is often easier to type:
 
@@ -146,6 +160,8 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.8.0 (2026-10-15) — countermodel tree in LaTeX (nested arrays) for
+  Ctrl-M, before the proofs; patch for SWI-Tinker's =tinker.html=.
 - 0.7.2 (2026-10-14) — ASCII output writes the conditional =>=, as G4+.
 - 0.7.1 (2026-10-14) — rule labels PI, FI, PE, FE, GI, GE, HI, HE with
   the tense operator in bold, as in the formulas (tree and Fitch).

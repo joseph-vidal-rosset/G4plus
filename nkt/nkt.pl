@@ -60,7 +60,7 @@
                  nkt_countermodel/5,
                  nkt_prove/4,
                  nkt_check/3,
-                 nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1,
+                 nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1, nkt_tree_latex/2,
                  nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
                  nkt_fitch_latex_string/3, nkt_fitch_html_string/3,
                  nkt_text/1, nkt_latex/1, nkt_latex_string/2,
@@ -90,7 +90,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.7.2').
+nkt_version('0.8.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -1639,6 +1639,88 @@ asciify(A, B) :-
 
 map_lookup(I, M, N) :- copy_term(I, I1), member(I0-N, M), I0 = I1, !.
 
+
+% ---- LaTeX (nested arrays: MathJax without extension, LaTeX without package)
+% The block is delimited by the comment lines "% countermodel tree" and
+% "% end countermodel tree", which SWI-Tinker's Ctrl-M looks for.
+
+nkt_tree_latex(Tree, S) :-
+    flag(nkt_tline, _, 1),
+    tl_node(Tree, [], A),
+    format(string(S), '% countermodel tree~n~w~n% end countermodel tree~n', [A]).
+
+% a node: its lines (following split1 chains), then its tail
+tl_node(T, M0, A) :-
+    tl_rows(T, M0, Rows, Tail, M),
+    atomic_list_concat(Rows, '', RowsA),
+    (   Tail = split(Ts)
+    ->  length(Ts, K),
+        tl_arrows(K, Arrows),
+        maplist([Ti, Ai]>>tl_node(Ti, M, Ai), Ts, As),
+        atomic_list_concat(As, ' & ', Kids),
+        length(Cs, K), maplist(=(c), Cs), atomic_list_concat(Cs, '@{\\qquad}', Spec),
+        format(atom(Below), '\\\\[2pt]~n\\begin{array}[t]{~w}~n~w \\\\~n~w~n\\end{array}', [Spec, Arrows, Kids])
+    ;   Below = ''
+    ),
+    format(atom(A), '\\begin{array}[t]{c}~n\\begin{array}[t]{rll}~n~w\\end{array}~w~n\\end{array}', [RowsA, Below]).
+
+tl_arrows(2, '\\swarrow & \\searrow') :- !.
+tl_arrows(3, '\\swarrow & \\downarrow & \\searrow') :- !.
+tl_arrows(K, A) :- length(L, K), maplist(=('\\downarrow'), L), atomic_list_concat(L, ' & ', A).
+
+tl_rows(t(Ls, Tail), M0, Rows, TailOut, M) :-
+    tl_lines(Ls, M0, M1, R1),
+    (   Tail = split1(T)
+    ->  tl_rows(T, M1, R2, TailOut, M)
+    ;   Tail = closed(j(_, Is))
+    ->  findall(N, ( member(I, Is), map_lookup(I, M1, N) ), Ns),
+        atomic_list_concat(Ns, ',', NS),
+        format(atom(R), ' & \\times & \\mbox{closed: ~w} \\\\~n', [NS]),
+        R2 = [R], TailOut = closed, M = M1
+    ;   Tail == open
+    ->  R2 = [' & \\circ & \\mbox{open: countermodel} \\\\\n'], TailOut = open, M = M1
+    ;   Tail == cut
+    ->  R2 = [' & \\ldots & \\mbox{size bound reached} \\\\\n'], TailOut = cut, M = M1
+    ;   R2 = [], TailOut = Tail, M = M1
+    ),
+    append(R1, R2, Rows).
+
+tl_lines([], M, M, []).
+tl_lines([ln(I, J)|Ls], M0, M, [R|Rs]) :-
+    flag(nkt_tline, N, N + 1),
+    tl_item(I, IS),
+    tl_just(J, M0, JS),
+    format(atom(R), '~w & ~w & ~w \\\\~n', [N, IS, JS]),
+    map_add(I, N, M0, M1),
+    tl_lines(Ls, M1, M, Rs).
+
+tl_item(tt(L, F), S) :- fmt_item(latex, lf(L, F), FS), atom_concat('\\mathrm{T}\\;\\; ', FS, S).
+tl_item(ff(L, F), S) :- fmt_item(latex, lf(L, F), FS), atom_concat('\\mathrm{F}\\;\\; ', FS, S).
+tl_item(r(A, B), S) :- fmt_item(latex, rel(A, B), RS), atom_concat('\\phantom{\\mathrm{T}}\\;\\; ', RS, S).
+tl_item(eq(Y, X), S) :- format(atom(S), '\\phantom{\\mathrm{T}}\\;\\; ~w = ~w', [Y, X]).
+
+tl_just(j(premise, []), _, '\\mbox{premise}') :- !.
+tl_just(j(conclusion, []), _, '\\mbox{denied conclusion}') :- !.
+tl_just(j(R, Is, Note), M, S) :- !,
+    tl_just(j(R, Is), M, S0), format(atom(S), '~w\\ \\mbox{(~w)}', [S0, Note]).
+tl_just(j(R, Is), M, S) :-
+    tl_rule(R, RS),
+    findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
+    (   Ns == [] -> S = RS
+    ;   atomic_list_concat(Ns, ',', NS), format(atom(S), '~w\\ ~w', [RS, NS])
+    ).
+
+tl_rule(trans, '\\mathrm{trans}') :- !.
+tl_rule(conn, '\\mathrm{conn}') :- !.
+tl_rule(irreflexivity, '\\mbox{irreflexivity}') :- !.
+tl_rule(R, S) :-
+    atom_chars(R, Cs),
+    foldl([C, A0, A1]>>( C == '→' -> atom_concat(A0, '{\\to}', A1)
+                       ; C == '∧' -> atom_concat(A0, '{\\land}', A1)
+                       ; A0 == '', memberchk(C, ['T', 'F']) -> format(atom(A1), '\\mathrm{~w}', [C])
+                       ; memberchk(C, ['P', 'F', 'G', 'H']) -> format(atom(A1), '~w\\mathbf{~w}', [A0, C])
+                       ; atom_concat(A0, C, A1) ), Cs, '', S).
+
 % =========================================================================
 % 9. TOP LEVEL
 % =========================================================================
@@ -1668,6 +1750,10 @@ nkt(S, Opts0, result(CM, Proof)) :-
         ( Out == text -> nkt_tree_text(Tree) ; nkt_tree_ascii(Tree) ), nl
     ),
     report_cm(CM, Frame, Out),
+    (   ( Out == text ; option(tree(false), Opts) ) -> true
+    ;   nkt_tree(Prems, Concl, Frame, MaxW, TreeL), nkt_tree_latex(TreeL, TL),
+        format('~n--- Countermodel tree (LaTeX) ---~n~n~w~n', [TL])
+    ),
     (   CM = countermodel(_), \+ memberchk(tl, Opts)
     ->  frame_name(Frame, FN2),
         format('    => not derivable in ~w (soundness).~n', [FN2]),

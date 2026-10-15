@@ -1,0 +1,44 @@
+--- tinker.html	2026-10-15 10:20:23.870912113 +0200
++++ tinker.html	2026-10-15 10:20:23.892811385 +0200
+@@ -814,7 +814,7 @@
+       if (!consoleDiv) return;
+ 
+       const textContent = consoleDiv.textContent || consoleDiv.innerText;
+-      if (!textContent.includes('\\begin{prooftree}')) return;
++      if (!textContent.includes('\\begin{prooftree}') && !textContent.includes('% countermodel tree')) return;
+ 
+       if (typeof MathJax === 'undefined' || !MathJax.typesetPromise) {
+         console.log('⏳ MathJax not ready yet');
+@@ -886,6 +886,32 @@
+           });
+         }
+       }
++
++      // nkt: countermodel tree (nested arrays), rendered first, even when
++      // there is no proof (the formula is refuted)
++      const cmStart = textContent.indexOf('% countermodel tree');
++      const cmEnd = cmStart === -1 ? -1 : textContent.indexOf('% end countermodel tree', cmStart);
++      if (cmEnd !== -1) {
++        const cmCode = textContent
++          .substring(cmStart + '% countermodel tree'.length, cmEnd)
++          .replace(/</g, '\\lt ');
++        if (lastRenderedContent['countermodel'] !== cmCode) {
++          let cmContainer = document.getElementById('mathjax-countermodel-container');
++          if (!cmContainer) {
++            cmContainer = document.createElement('div');
++            cmContainer.id = 'mathjax-countermodel-container';
++            cmContainer.className = 'mathjax-proof-container';
++            consoleDiv.appendChild(cmContainer);
++          }
++          cmContainer.innerHTML = '<h4>Countermodel tree</h4><div style="overflow-x: auto;">$$' + cmCode + '$$</div>';
++          MathJax.typesetPromise([cmContainer]).then(() => {
++            lastRenderedContent['countermodel'] = cmCode;
++            console.log('✅ MathJax rendered: Countermodel tree');
++          }).catch((err) => {
++            console.error('❌ MathJax error in countermodel tree:', err);
++          });
++        }
++      }
+ 
+       extractAndRender(
+         'G4 Sequent Calculus',
