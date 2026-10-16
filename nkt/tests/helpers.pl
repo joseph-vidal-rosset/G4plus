@@ -21,8 +21,7 @@ closes(S, Frame) :-
     nkt_countermodel(Ps, C, Frame, 7, closed).
 
 % options as accepted by nkt/2 -> options for nkt_prove/4
-norm(O0, O) :-
-    (   memberchk(system(kl), O0) -> union(O0, [trans, conn], O) ; O = O0 ).
+norm(O0, O) :- nkt:normalize_opts(O0, O, _).
 
 % LaTeX output of a case: lemmas first, then the main proof
 case_latex(S, Opts, Tex) :-

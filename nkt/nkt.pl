@@ -67,7 +67,7 @@
                  nkt/1, nkt/2, nkt/3,
                  nkt_parse/3, nkt_parse_lf/2,
                  nkt_countermodel/5,
-                 nkt_prove/4, nkt_limit_reached/0,
+                 nkt_prove/4, nkt_limit_reached/0, nkt_help/0,
                  nkt_check/3,
                  nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1, nkt_tree_latex/2,
                  nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
@@ -99,7 +99,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.12.0').
+nkt_version('0.12.1').
 
 % =========================================================================
 % 1. FORMULAS
@@ -2112,12 +2112,70 @@ print_text_output(Prems, P, Opts) :-
 
 % normalize_opts(+Opts0, -Opts, -Conds): system(kl) adds trans and conn,
 % ser adds ser_r and ser_l; Conds are the frame conditions (section 4a)
-normalize_opts(O0, O, Cs) :-
+normalize_opts(O00, O, Cs) :-
+    (   is_list(O00) -> O0a = O00 ; O0a = [O00] ),        % nkt(S, kl) as nkt(S, [kl])
+    foldl([X, A0, A]>>( system_name(X, Ys) -> append(A0, Ys, A) ; append(A0, [X], A) ), O0a, [], O0),
+    check_opts(O0),
     (   memberchk(system(kl), O0) -> union(O0, [trans, conn], O1) ; O1 = O0 ),
     (   memberchk(ser, O1) -> union(O1, [ser_r, ser_l], O2) ; O2 = O1 ),
     (   memberchk(conn, O2) -> union(O2, [trans], O) ; O = O2 ),
     findall(C, ( member(C, [trans, conn, ser_r, ser_l, dens]), memberchk(C, O) ), Cs0),
     frame_conds(Cs0, Cs).
+
+% Names of systems, usable as options: nkt(S, kl), nkt(S, [linq, tl]).
+% system(Name) is also accepted. Kt is Lemmon's minimal tense logic (no
+% condition on <), as in Copeland and Volpe; K4t adds transitivity; Kl is
+% Volpe's linear tense logic (Lin in Venema's chapter "Temporal Logic");
+% Lin.Q (Venema) adds no first and no last point and density: the logic of
+% the rationals.
+system_name(kt, []).
+system_name(k4t, [trans]).
+system_name(kl, [system(kl)]).
+system_name(linq, [system(kl), ser, dens]).
+system_name(system(N), Os) :- N \== kl, system_name(N, Os).
+
+standard_name([], 'Kt').
+standard_name([trans], 'K4t').
+standard_name([conn, trans], 'Kl').
+standard_name([conn, dens, ser_l, ser_r, trans], 'Lin.Q, the logic of the rationals').
+
+% unknown options are reported, with the list of the known ones
+check_opts(Os) :-
+    (   member(O, Os), \+ known_opt(O)
+    ->  format(user_error, '~nnkt: unknown option ~q.~n', [O]),
+        nkt_help_short(user_error), fail
+    ;   true
+    ).
+
+known_opt(O) :- atom(O), memberchk(O, [trans, conn, ser, ser_r, ser_l, dens, tl]), !.
+known_opt(system(kl)) :- !.
+known_opt(O) :- compound(O), functor(O, F, 1),
+    memberchk(F, [lemma, max_depth, max_worlds, inferences, geo_max, latex, output,
+                  tree, fitch, trans_place]).
+
+nkt_help_short(S) :-
+    format(S, 'Systems:    kt (default), k4t, kl, linq~n', []),
+    format(S, 'Conditions: trans, ser (= ser_r, ser_l), ser_r, ser_l, dens~n', []),
+    format(S, 'Other:      tl, lemma(S), output(text), tree(false), fitch(false),~n', []),
+    format(S, '            max_depth(N), max_worlds(N), inferences(N), geo_max(N)~n', []),
+    format(S, 'Help:       nkt_help.~n', []).
+
+% nkt_help: systems, conditions and examples
+nkt_help :-
+    nkt_version(V),
+    format('~nnkt ~w -- countermodels and proofs in Volpe''s N(Kt), N(Kl) and extensions~n~n', [V]),
+    format('Usage:  nkt("premisses |- conclusion", Options).~n'),
+    format('        nkt("|- b : FQ => FFQ", [kl, dens]).~n'),
+    format('        nkt("b : ~~(PQ & FQ), d < b, b < c |- b : ~~Q", kl).~n~n'),
+    format('System   conditions on <                           name~n'),
+    format('kt       none (default)                            Kt (Lemmon, Copeland, Volpe)~n'),
+    format('k4t      transitive                                K4t~n'),
+    format('kl       transitive, connected (linear)            Kl (Volpe) = Lin~n'),
+    format('linq     linear, no first or last point, dense     Lin.Q, the logic of the rationals~n~n'),
+    format('Conditions that can be added to any system:~n'),
+    format('ser_r    no last point   (rule ser_R)    ser   both ser_r and ser_l~n'),
+    format('ser_l    no first point  (rule ser_L)    dens  dense (rule dens<)~n~n'),
+    nkt_help_short(user_output).
 
 % names and descriptions, built from the conditions
 frame_name(Spec, Name) :-
@@ -2128,7 +2186,12 @@ frame_name(Spec, Name) :-
     ),
     findall(X, ( member(C-X, [ser_r-' + ser_R', ser_l-' + ser_L', dens-' + dens<']),
                  memberchk(C, Cs) ), Xs),
-    atomic_list_concat([B|Xs], Name).
+    (   standard_name(Cs, SN), \+ memberchk(SN, ['Kt', 'Kl']),
+        Cs \== []
+    ->  format(atom(Std), ' (~w)', [SN]), append(Xs, [Std], Xs1)
+    ;   Xs1 = Xs
+    ),
+    atomic_list_concat([B|Xs1], Name).
 
 frame_extras(Cs, Ex) :-
     findall(X, ( member(C-X, [ser_r-'no last point', ser_l-'no first point', dens-'dense']),

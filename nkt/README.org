@@ -69,7 +69,7 @@ atom cannot begin with an uppercase P, F, H or G.
 #+begin_src prolog
 ?- use_module(nkt).
 ?- nkt("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
-?- nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [system(kl)]).
+?- nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
 ?- nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
 ?- nkt("b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q",
        [trans, tl, lemma("b : ¬(PQ ∧ FQ)")]).
@@ -87,16 +87,32 @@ not as good as qtree's, so the tree is given as source only and is not
 rendered by Ctrl-M. =output(text)= prints Unicode trees and Fitch
 proofs for the terminal instead.
 
-Options: =system(kt)= (default), =trans=, =system(kl)=, =ser_r=,
-=ser_l=, =ser= (both), =dens=, =tl=, =lemma(S)=, =max_depth(N)= (30),
+Systems are given by name, directly in the list of options (or alone,
+without brackets); =system(Name)= is also accepted:
+
+| name   | conditions on <                        | system                               |
+|--------+----------------------------------------+--------------------------------------|
+| =kt=   | none (default)                         | Kt (Lemmon, Copeland, Volpe)         |
+| =k4t=  | transitive                             | K4t                                  |
+| =kl=   | transitive, connected                  | Kl (Volpe), Lin (Venema)             |
+| =linq= | linear, no first or last point, dense  | Lin.Q (Venema): the logic of ℚ       |
+
+The conditions =trans=, =ser_r=, =ser_l=, =ser= (both) and =dens= can be
+added to any system; they are independent and compatible (ℚ satisfies
+them all). Other options: =tl=, =lemma(S)=, =max_depth(N)= (30),
 =max_worlds(N)= (7), =inferences(N)= (30 000 000), =geo_max(N)= (4),
 =latex(false)=, =output(text)=, =tree(false)=, =fitch(false)=,
-=trans_place(use)=.
+=trans_place(use)=. An unknown option is reported with the list of
+known ones; =nkt_help.= prints this table.
+
+Note: in Venema's chapter Kt already includes transitivity; here, as in
+Lemmon, Copeland and Volpe, Kt puts no condition on <.
 
 #+begin_src prolog
-?- nkt("|- b : FQ => FFQ", [system(kl), dens]).
-?- nkt("|- b : GQ => FQ", [system(kl), ser_r]).
-?- nkt("|- x : FQ => FFQ", [system(kl), ser]).   % countermodel with clusters
+?- nkt("|- b : FQ => FFQ", [kl, dens]).
+?- nkt("|- b : FQ => FFQ", linq).
+?- nkt("|- b : GQ => FQ", [kl, ser_r]).
+?- nkt("|- x : FQ => FFQ", [kl, ser]).   % countermodel with clusters
 #+end_src
 
 The proof search is bounded by the depth (=max_depth=), by the number of
@@ -210,6 +226,9 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.12.1 (2026-10-16) — systems by name in the options: =kt=, =k4t=,
+  =kl=, =linq= (=nkt(S, kl)=, =nkt(S, [kl, dens])=); the standard name is
+  printed with the system; unknown options reported; =nkt_help/0=.
 - 0.12.0 (2026-10-15) — countermodel trees unsigned, in the style of
   Jeffrey and Copeland: =b : φ= and =b : ¬φ= instead of =T b : φ= and
   =F b : φ=; rules (¬¬), (¬→), (¬∧), (¬F), ... A line =b : ¬A= is not

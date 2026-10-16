@@ -74,4 +74,17 @@ test(geo_correct) :-
               [1]),
     nkt_check(Ok, [], [ser_r]).
 
+% names of systems as options
+test(names, [forall(name_case(A, B))]) :-
+    nkt:normalize_opts(A, _, CA), nkt:normalize_opts(B, _, CB), CA == CB.
+name_case(kl, [system(kl)]).
+name_case([kl, dens], [system(kl), dens]).
+name_case(linq, [system(kl), ser_r, ser_l, dens]).
+name_case(k4t, [trans]).
+name_case([system(k4t)], [trans]).
+name_case(kt, []).
+test(name_proves) :- proves("⊢ b : FQ → FFQ", linq).
+test(unknown_option, [fail]) :-
+    with_output_to(string(_), nkt:normalize_opts([lnq], _, _)).
+
 :- end_tests(extensions).
