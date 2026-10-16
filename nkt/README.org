@@ -165,7 +165,28 @@ query (the query is compressed with LZ-String in the URL hash, as read
 by =g4mic-share.js=; =site/lzstring.pl= is a Prolog port checked against
 the JavaScript library). =TINKER_URL== (empty) disables these links.
 
-* Tests
+* Query builder
+
+=web/composer.html= is a self-contained page (lz-string 1.5.0 inlined)
+with a field for the sequent, buttons for the symbols, the choice of the
+system and check boxes for the conditions; it writes the query and opens
+SWI-Tinker with it. It is installed beside =nkt.pl=, in the =nkt/=
+folder of SWI-Tinker, and is then served at
+=https://g4-mic.vidal-rosset.net/wasm/nkt/composer.html=. In SWI-Tinker,
+=nkt_page.= opens it in a new tab (and prints its address).
+=tinker/tinker-banner.patch= adds a link to it in SWI-Tinker's banner.
+The test =composer_options= checks that every option the page offers is
+known to the prover.
+
+Installation (local mirror first, then the server, at the same path):
+
+#+begin_src sh
+cd /usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker
+sudo cp ~/Dropbox/G4plus/nkt/nkt.pl ~/Dropbox/G4plus/nkt/web/composer.html nkt/
+sudo cp tinker.html tinker.html.bak-banner
+sudo patch tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-banner.patch
+#+end_src
+
 
 #+begin_src sh
 make test     # plunit tests
@@ -226,6 +247,10 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.13.0 (2026-10-16) — query builder =web/composer.html= (sequent, symbol
+  buttons, system, check boxes; opens SWI-Tinker with the query);
+  =nkt_page/0= opens it from SWI-Tinker; =tinker/tinker-banner.patch= adds
+  a link to it in SWI-Tinker's banner.
 - 0.12.1 (2026-10-16) — systems by name in the options: =kt=, =k4t=,
   =kl=, =linq= (=nkt(S, kl)=, =nkt(S, [kl, dens])=); the standard name is
   printed with the system; unknown options reported; =nkt_help/0=.

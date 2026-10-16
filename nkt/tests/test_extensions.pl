@@ -7,6 +7,10 @@
 :- use_module(library(plunit)).
 :- ensure_loaded(helpers).
 
+:- prolog_load_context(directory, D),
+   atom_concat(D, '/../web/composer.html', F),
+   assertz(composer_file(F)).
+
 :- begin_tests(extensions).
 
 % SER_R, SER_L (Volpe derives SER_R as b : F(A ∨ ¬A))
@@ -86,5 +90,17 @@ name_case(kt, []).
 test(name_proves) :- proves("⊢ b : FQ → FFQ", linq).
 test(unknown_option, [fail]) :-
     with_output_to(string(_), nkt:normalize_opts([lnq], _, _)).
+
+% the query builder (web/composer.html) offers only options the prover knows
+test(composer_options) :-
+    composer_file(F),
+    read_file_to_string(F, S, [encoding(utf8)]),
+    atomic_list_concat(Parts, 'value="', S),
+    Parts = [_|Rest],
+    findall(V, ( member(P, Rest), once(sub_atom(P, Bf, _, _, '"')), sub_atom(P, 0, Bf, _, V),
+                 V \== '', \+ sub_atom(V, _, _, _, ' ') ), Vs0),
+    sort(Vs0, Vs),
+    Vs \== [],
+    forall(member(V, Vs), nkt:normalize_opts([V], _, _)).
 
 :- end_tests(extensions).

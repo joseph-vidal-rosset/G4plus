@@ -67,7 +67,7 @@
                  nkt/1, nkt/2, nkt/3,
                  nkt_parse/3, nkt_parse_lf/2,
                  nkt_countermodel/5,
-                 nkt_prove/4, nkt_limit_reached/0, nkt_help/0,
+                 nkt_prove/4, nkt_limit_reached/0, nkt_help/0, nkt_page/0,
                  nkt_check/3,
                  nkt_tree/5, nkt_tree_text/1, nkt_tree_ascii/1, nkt_tree_latex/2,
                  nkt_fitch_lines/3, nkt_fitch_text/2, nkt_fitch_latex/2,
@@ -99,7 +99,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.12.1').
+nkt_version('0.13.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -2158,7 +2158,7 @@ nkt_help_short(S) :-
     format(S, 'Conditions: trans, ser (= ser_r, ser_l), ser_r, ser_l, dens~n', []),
     format(S, 'Other:      tl, lemma(S), output(text), tree(false), fitch(false),~n', []),
     format(S, '            max_depth(N), max_worlds(N), inferences(N), geo_max(N)~n', []),
-    format(S, 'Help:       nkt_help.~n', []).
+    format(S, 'Help:       nkt_help.    Query builder (check boxes): nkt_page.~n', []).
 
 % nkt_help: systems, conditions and examples
 nkt_help :-
@@ -2176,6 +2176,19 @@ nkt_help :-
     format('ser_r    no last point   (rule ser_R)    ser   both ser_r and ser_l~n'),
     format('ser_l    no first point  (rule ser_L)    dens  dense (rule dens<)~n~n'),
     nkt_help_short(user_output).
+
+% nkt_page: the query builder (a page with check boxes that writes the
+% query and opens SWI-Tinker with it). In SWI-Tinker (WebAssembly) the page
+% is opened in a new tab through JavaScript (library(wasm), :=/2); the URL
+% is always printed as well, for pop-up blockers and for native SWI-Prolog.
+nkt_page_url('https://g4-mic.vidal-rosset.net/wasm/nkt/composer.html').
+
+nkt_page :-
+    nkt_page_url(URL),
+    format('Query builder: ~w~n', [URL]),
+    atom_string(URL, S),
+    G =.. [:=, _, open(S, "_blank")],
+    catch(( call(G) -> true ; true ), _, true).
 
 % names and descriptions, built from the conditions
 frame_name(Spec, Name) :-

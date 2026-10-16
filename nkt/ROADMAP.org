@@ -3,7 +3,7 @@
 
 This file records the decisions taken and the work that remains, so that
 work can resume after an interruption without reconstructing the context.
-Last updated: 2026-10-16 (nkt 0.12.1, branch =nkt=, tag =nkt-v0.12.1=).
+Last updated: 2026-10-16 (nkt 0.13.0, branch =nkt=).
 
 * State (0.12.1)
 
@@ -25,7 +25,15 @@ Last updated: 2026-10-16 (nkt 0.12.1, branch =nkt=, tag =nkt-v0.12.1=).
 - =make site=: one page per derivation of the appendix of "How Russell had
   already refuted McTaggart" (JHAP, submitted 14 Oct 2026, no. 7426), with
   the qtree trees compiled to SVG, and links that open SWI-Tinker.
-- 172 tests (=make test=), run under SWI-Prolog 9.0.4 and 10.0.1.
+- 173 tests (=make test=), run under SWI-Prolog 9.0.4 and 10.0.1.
+- Deployed on the server (g4-mic.vidal-rosset.net, same path as the local
+  mirror): 0.12.1 on 2026-10-16 (=nkt/nkt.pl= and the line
+  =:- ['nkt/nkt.pl'].= in =prover_loader.pl=; backup
+  =prover_loader.pl.bak-2026-10-16=). The links of the blog page work.
+- Query builder =web/composer.html= and =nkt_page/0= (0.13.0); banner
+  link in SWI-Tinker by =tinker/tinker-banner.patch=.
+- Blog page "A temporal logic prover from Volpe's work" (Org, English),
+  written 2026-10-16, with =nkt-references.bib= to merge into blog.bib.
 
 * Decisions
 
@@ -52,25 +60,18 @@ Last updated: 2026-10-16 (nkt 0.12.1, branch =nkt=, tag =nkt-v0.12.1=).
 
 * Next (in order)
 
-1. *Composer page* (static HTML, produced by =make site=): sequent field,
-   symbol buttons (¬ ∧ ∨ → ⊥ ⊢ P F G H), choice of system (kt, k4t, kl,
-   linq), check boxes (ser_R, ser_L, dens, ∧I_TL); "Run" writes
-   =nkt("...", [...])= and opens SWI-Tinker with it (LZ-String hash, as
-   the appendix pages). Inspired by Wolfgang Schwarz's Tree Proof
-   Generator (https://www.umsu.de/trees/).
-2. *=nkt_page/0=* in Tinker: opens the composer page with
-   =_ := open(URL, "_blank")= (library(wasm); checked under swipl-wasm,
-   the plain form works, the dotted form =window.open(...)= did not);
-   always prints the URL as well (pop-up blockers; native SWI-Prolog).
-   To be tested in Joseph's Tinker once the page is online.
-3. *Blog page in Org, in English*: Prior's tense logic, Kt and its
-   extensions (table of systems and conditions), Volpe's labeled natural
-   deduction (what is implemented, what is not), unsigned trees and their
-   correspondence with natural deduction, countermodels with clusters,
-   how to use the prover (Tinker, composer page, options), link to the
-   JHAP appendix pages, references. Needed from Joseph: the header of an
-   existing blog post, the path under =~/Dropbox/org/blog/= and the
-   public URL.
+1. *Done 2026-10-16*: query builder (=web/composer.html=), =nkt_page/0=
+   (=_ := open(URL, "_blank")=, library(wasm); the dotted form
+   =window.open(...)= failed under swipl-wasm), banner patch, blog page.
+   To check in Joseph's Tinker: =nkt_page.= opens the tab (pop-up
+   blockers?).
+2. *Placement rule*: what depends on the version of the prover lives with
+   the prover (repository, then =demos/tinker/nkt/= on the mirror and on
+   the server); commentary lives on the blog and links to it.
+3. *Blog*: merge =nkt-references.bib= into blog.bib; check the TIME 2008
+   reference and the pages of Segerberg 1970 and Venema 2001; Joseph to
+   revise the section on McTaggart; add the links to the appendix pages
+   (=make site=) once they are online.
 4. *Modal module* (decided): a separate module beside =nkt=, sharing a
    common core (labeled formulas, =geo_rule= table, frame conditions,
    unsigned trees, model checker):
@@ -116,5 +117,10 @@ Last updated: 2026-10-16 (nkt 0.12.1, branch =nkt=, tag =nkt-v0.12.1=).
 - Org's LaTeX preview of a qtree block: =#+LATEX_HEADER: \usepackage{qtree}=
   and =(setq org-preview-latex-default-process 'dvisvgm)= (dvipng drops
   the branch lines drawn by pict2e).
+- The local Tinker is an exact mirror of the server (same path
+  =/usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker=, same SWI-Prolog
+  10.0.1): test locally, then copy to the server unchanged
+  (=ssh joseph@51.159.52.96=). =server.pl= serves =demos/tinker= under
+  =/wasm/=, so =demos/tinker/nkt/X= is at =/wasm/nkt/X=.
 - Commands for Joseph: always chained with =&&=; the archive is unpacked
   at the root of =~/Dropbox/G4plus=; emacs only, never nano or vi.
