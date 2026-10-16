@@ -33,7 +33,9 @@ N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
   ser_R: from b : A derived under [b1 < b2], b2 fresh, conclude b : A;
   dens<: from b1 < b2 and b : A derived under [b1 < b'] [b' < b2], b'
   fresh, conclude b : A.
-- Option =tl=: McTaggart's unsound rule ∧I_TL (for the JHAP article).
+- Option =tl=: the unsound rule ∧I_TL (∧I across labels: from =b : A= and
+  =c : B=, infer =b : A ∧ B=); the countermodel search is still run and
+  reported.
 
 ** Rules and frames as data
 
@@ -123,8 +125,8 @@ inference bound also holds in SWI-Tinker (WebAssembly), where time limits
 are not reliable.
 
 By default every application of trans< is moved down the proof as far as
-its relational premisses remain available, which is the placement of the
-appendix of the JHAP article; =trans_place(use)= keeps it where it is used.
+its relational premisses remain available (just above the rule that
+discharges one of them); =trans_place(use)= keeps it where it is used.
 
 The countermodel tree is an unsigned tree in the style of Jeffrey
 (/Formal Logic: Its Scope and Limits/, 1967) and of Copeland ("Tense
@@ -191,16 +193,15 @@ sudo patch tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-banner.patch
 #+begin_src sh
 make test     # plunit tests
 make golden   # regenerate tests/golden/ after a deliberate change
-make demo     # rebuild demo/appendix-demo.html
 make site     # static pages for the blog, in site/out/
 #+end_src
 
 * Pages for the blog
 
-=make site= writes one page per derivation or countermodel of the
-appendix, and an =index.html=, into =site/out/= (not under version
-control). Links between pages are relative: the folder can be copied
-anywhere on the server. The link back to the article is set with
+=make site= writes one page per derivation or countermodel, and an
+=index.html=, into =site/out/= (not under version control). Links
+between pages are relative: the folder can be copied anywhere on the
+server. The link back to the blog page is set with
 
 #+begin_src sh
 make site ARTICLE_URL=https://vidal-rosset.net/...
@@ -210,10 +211,12 @@ Each page gives the countermodel tree (typeset with qtree, as an SVG
 image, with its PDF and its LaTeX source), the verdict, the derivation as a
 tree (MathJax) and in Fitch style, its LaTeX source (bussproofs and
 fitch.sty), and the version of =nkt= with a link to its source at the
-corresponding tag. The list of pages is in =site/site.pl=.
+corresponding tag. The pages are listed in =private/site-pages.pl=
+when that file exists (=private/= is not under version control), else in
+=site/pages-example.pl=.
 
-- =tests/test_appendix.pl= — the derivations and countermodels of the
-  appendix of "How Russell Had Already Refuted McTaggart" (JHAP, 2026)
+- =tests/test_cases.pl= — reference derivations and countermodels whose
+  form must not change
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_linear.pl= — 57 instances of schemas characteristic of
   linear time (=tests/linear_cases.pl=), proved with conn< and trans<
@@ -237,16 +240,20 @@ corresponding tag. The list of pages is in =site/site.pl=.
   =tests/linear_cases.pl= (with A = PQ, B = Q) is not proved within the
   bounds.
 - Countermodels are the smallest found within the bound, not
-  necessarily the ones given in the article.
+  necessarily the most natural ones.
 - ser_R, ser_L and dens< are tried only when the goal or the hypotheses
   call for them (an F- or P-goal, a G- or H-hypothesis), at most
   =geo_max= times on a branch.
 - Discrete time (the relation ⊳ of section 4.2.3) is not yet implemented.
 - With ∧I_TL, detours (∧I_TL followed by ∧E) are found only for the
-  pattern of the article's section A.8 or through =lemma(S)=.
+  pattern b : A, c : ¬A ⊢ x : B, or through =lemma(S)=.
 
 * Changelog
 
+- 0.13.2 (2026-10-16) — material tied to a paper under anonymous review
+  moved to =private/= (not under version control): pages of =make site=,
+  demo; neutral names for the reference tests and golden files; the
+  query builder no longer offers ∧I_TL.
 - 0.13.1 (2026-10-16) — terminology of Volpe's thesis: "temporal logic"
   for the prover (query builder, banner), "tense logic" for Prior's
   systems (the minimal tense logic Kt, the linear tense logic Kl).
@@ -306,7 +313,7 @@ corresponding tag. The list of pages is in =site/site.pl=.
 - 0.4.0 (2026-10-14) — Fitch-style output (text, LaTeX with Klüwer's
   fitch.sty, HTML), eigenlabels flagged.
 - 0.3.0 (2026-10-14) — countermodel tree displayed (text, HTML);
-  trans< placed as low as possible by default, as in the article.
+  trans< placed as low as possible by default.
 - 0.2.0 (2026-10-14) — ∧, G and H primitive; GI, GE, HI, HE; trans<
   usable anywhere in a proof.
 - 0.1.0 (2026-10-14) — first prototype: P and F only, ∧ defined.

@@ -65,7 +65,7 @@ a { color: var(--accent); }
     <button type="button" data-s="G" title="it will always be the case that">G</button>
   </div>
   <input id="seq" type="text" spellcheck="false" autocomplete="off"
-         value="b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q">
+         value="⊢ b : FQ → FFQ">
   <div class="hint">Premisses separated by commas, then ⊢ and a labeled conclusion. ASCII also works: <code>~ &amp; | =&gt; # |-</code>.</div>
 
   <label class="title">System</label>
@@ -85,7 +85,6 @@ a { color: var(--accent); }
 
   <label class="title">Other</label>
   <div class="choices">
-    <label title="unsound: conjoins formulas true at different instants"><input type="checkbox" id="tl"> McTaggart's rule ∧I<sub>TL</sub></label>
     <label title="Unicode trees and Fitch proofs instead of LaTeX"><input type="checkbox" id="text"> plain text output</label>
   </div>
 
@@ -135,13 +134,14 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
     ["Transitivity: GA → GGA", "⊢ x : GQ → GGQ", "k4t", [], false],
     ["Linearity: PFQ → Q ∨ PQ ∨ FQ", "⊢ x : PFQ → Q ∨ PQ ∨ FQ", "kl", [], false],
     ["The start of ω: ¬(F⊤ ∧ GF⊤) refuted", "⊢ x : ¬(F¬⊥ ∧ GF¬⊥)", "kl", [], false],
-    ["McTaggart: countermodel (A.6)", "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", "kl", [], false],
-    ["McTaggart: derivation with ∧I_TL (A.5)", "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", "kt", [], true],
-    ["(Once) gives the consistency premiss (A.9)", "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", "k4t", [], false]
+    ["Past density: PQ → PPQ", "⊢ b : PQ → PPQ", "kl", ["dens"], false],
+    ["The D axiom: GQ → FQ without a last instant", "⊢ b : GQ → FQ", "kl", ["ser_r"], false],
+    ["With premisses: FQ, GR ⊢ F(Q ∧ R)", "b : FQ, b : GR ⊢ b : F(Q ∧ R)", "kl", [], false],
+    ["A countermodel in linear time", "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", "kl", [], false]
   ];
   var seq = document.getElementById("seq");
   var conds = Array.prototype.slice.call(document.querySelectorAll("#conds input"));
-  var tl = document.getElementById("tl"), text = document.getElementById("text");
+  var text = document.getElementById("text");
   var queryBox = document.getElementById("query");
 
   function system() { return document.querySelector("input[name=sys]:checked").value; }
@@ -151,7 +151,6 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
     var sys = system(), opts = [];
     if (sys !== "kt") opts.push(sys);
     if (sys !== "linq") conds.forEach(function (c) { if (c.checked) opts.push(c.value); });
-    if (tl.checked) opts.push("tl");
     if (text.checked) opts.push("output(text)");
     var o = opts.length === 0 ? "kt" : opts.length === 1 ? opts[0] : "[" + opts.join(", ") + "]";
     return "nkt(" + quote(seq.value.trim()) + ", " + o + ").";
@@ -202,7 +201,6 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
     seq.value = ex[1];
     document.querySelector("input[name=sys][value=" + ex[2] + "]").checked = true;
     conds.forEach(function (c) { c.checked = ex[3].indexOf(c.value) >= 0; });
-    tl.checked = ex[4];
     sel.value = "";
     refresh();
   });

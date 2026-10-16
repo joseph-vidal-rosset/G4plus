@@ -3,13 +3,13 @@
 
 This file records the decisions taken and the work that remains, so that
 work can resume after an interruption without reconstructing the context.
-Last updated: 2026-10-16 (nkt 0.13.0, branch =nkt=).
+Last updated: 2026-10-16 (nkt 0.13.2, branch =nkt=).
 
 * State (0.12.1)
 
 - Volpe's N(Kt) and N(Kl) (PhD thesis, Verona 2010, figs. 4.1-4.3), with
   the extensions of section 4.2.3 for unbounded and dense time: ser_R,
-  ser_L, dens<. McTaggart's unsound rule ∧I_TL on request (=tl=).
+  ser_L, dens<. The unsound rule ∧I_TL on request (=tl=).
 - Countermodel search by labeled trees, unsigned, in the style of Jeffrey
   (1967) and Copeland ("Tense Trees", NDJFL 24, 1983); every countermodel
   is checked by a model checker. For linear time the search first looks
@@ -22,9 +22,14 @@ Last updated: 2026-10-16 (nkt 0.13.0, branch =nkt=).
   Klüwer's fitch.sty (flag style, eigenlabels in =\boxed{}=) rendered by
   Ctrl-M in SWI-Tinker; the countermodel tree as qtree source only (in a
   =center= environment, so that Org's LaTeX preview shows it as is).
-- =make site=: one page per derivation of the appendix of "How Russell had
-  already refuted McTaggart" (JHAP, submitted 14 Oct 2026, no. 7426), with
-  the qtree trees compiled to SVG, and links that open SWI-Tinker.
+- =make site=: one page per derivation, with the qtree trees compiled
+  to SVG, and links that open SWI-Tinker; the list of pages is private
+  (=private/site-pages.pl=).
+- *Anonymous review*: material tied to a submitted paper stays in
+  =private/= (not under version control) until the decision; see
+  =private/NOTES.org=. Nothing that names the paper, its journal or its
+  author's argument goes into the repository, the query builder or the
+  blog page meanwhile.
 - 173 tests (=make test=), run under SWI-Prolog 9.0.4 and 10.0.1.
 - Deployed on the server (g4-mic.vidal-rosset.net, same path as the local
   mirror): 0.12.1 on 2026-10-16 (=nkt/nkt.pl= and the line
@@ -69,9 +74,7 @@ Last updated: 2026-10-16 (nkt 0.13.0, branch =nkt=).
    the prover (repository, then =demos/tinker/nkt/= on the mirror and on
    the server); commentary lives on the blog and links to it.
 3. *Blog*: merge =nkt-references.bib= into blog.bib; check the TIME 2008
-   reference and the pages of Segerberg 1970 and Venema 2001; Joseph to
-   revise the section on McTaggart; add the links to the appendix pages
-   (=make site=) once they are online.
+   reference and the pages of Segerberg 1970 and Venema 2001.
 4. *Modal module* (decided): a separate module beside =nkt=, sharing a
    common core (labeled formulas, =geo_rule= table, frame conditions,
    unsigned trees, model checker):
@@ -101,7 +104,7 @@ Last updated: 2026-10-16 (nkt 0.13.0, branch =nkt=).
    - The Master Argument (Diodorus, Prior) as a test set.
    - Merge the =nkt= branch into =main=; deploy =nkt.pl=,
      =prover_loader.pl= and the site pages on the remote server; =make
-     site ARTICLE_URL=...= with the final URL of the blog article.
+     site ARTICLE_URL=...= with the final URL of the blog page.
 
 * Notes for development
 

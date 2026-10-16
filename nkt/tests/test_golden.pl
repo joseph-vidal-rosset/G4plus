@@ -1,5 +1,5 @@
 :- encoding(utf8).
-% Golden files: the bussproofs code of the proofs cited on the blog must
+% Golden files: the bussproofs code of reference proofs must
 % not change silently. After a deliberate change: make golden, then
 % check the diff with git before committing.
 
@@ -7,20 +7,20 @@
 :- ensure_loaded(helpers).
 
 % golden_case(Name, Sequent, Options)
-golden_case(a9_consistency,  "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
-golden_case(a5_mctaggart,    "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
-golden_case(a9_fuller,       "b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q",
+golden_case(once_trans,  "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
+golden_case(tl_case,    "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
+golden_case(tl_lemma,       "b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q",
             [trans, tl, lemma("b : ¬(PQ ∧ FQ)")]).
 golden_case(gp,              "⊢ x : Q → GPQ", []).
 golden_case(four_g,          "⊢ x : GQ → GGQ", [trans]).
 
 % golden countermodel trees (text)
-golden_tree(a6_tree_kl, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
-golden_tree(a9_tree_trans, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", trans).
+golden_tree(tree_kl, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
+golden_tree(tree_trans, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", trans).
 
 % golden Fitch proofs (LaTeX, fitch.sty by J. W. Klüwer)
-golden_fitch(a9_consistency_fitch, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
-golden_fitch(a5_mctaggart_fitch, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
+golden_fitch(once_trans_fitch, "x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
+golden_fitch(tl_case_fitch, "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
 golden_fitch(four_g_fitch, "⊢ x : GQ → GGQ", [trans]).
 
 fitch_tex(S, O, T) :-

@@ -60,8 +60,8 @@ test(references, [forall(fitch_case(S, O))]) :-
     fitch_lines(S, O, Ls),
     refs_ok(Ls).
 
-% A.9: x : PQ and x : FQ are both derived before the subproof of PE
-test(a9_both_conjuncts_outside) :-
+% x : PQ and x : FQ are both derived before the subproof of PE
+test(both_conjuncts_outside) :-
     fitch_lines("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans], Ls),
     memberchk(fl(_, 2, plain, lf(x, f(at('Q'))), _, _), Ls),
     memberchk(fl(_, 2, plain, lf(x, p(at('Q'))), _, _), Ls).

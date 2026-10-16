@@ -21,7 +21,8 @@
 %        (Volpe fig. 4.1), ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2,
 %        conclusion label x of PE/FE arbitrary), and optionally trans<
 %        and conn< (fig. 4.3, N(Kl)), ser_R, ser_L, dens< (4.2.3), plus,
-%        on explicit request only, McTaggart's unsound rule ∧I_TL.
+%        on explicit request only, the unsound rule ∧I_TL (∧I across
+%        labels: b : A and c : B give b : A ∧ B).
 %        Frame conditions (countermodels) and relational rules (proofs)
 %        are tables (sections 4a and 5a), to be extended by a modal module.
 %
@@ -45,7 +46,7 @@
 %   system(kt)   minimal tense logic (default)
 %   trans        add trans<  (countermodels: transitive frames)
 %   system(kl)   N(Kl) = N(Kt) + trans< + conn< (strict linear frames)
-%   tl           add McTaggart's rule ∧I_TL (unsound; countermodel
+%   tl           add the rule ∧I_TL (unsound; countermodel
 %                search is still run and reported)
 %   lemma(S)     prove the labeled formula S first, then use it
 %   max_depth(N) proof-search depth bound (default 30)
@@ -61,7 +62,7 @@
 %   tree(false)  do not print the countermodel tree
 %   fitch(false) do not print the Fitch-style proof (fitch.sty, J. W. Klüwer)
 %   trans_place(use)  keep trans< where it is used (default: as low as
-%                possible, as in the appendix of the JHAP article)
+%                possible)
 %
 % Author: Joseph Vidal-Rosset, with Claude (prototype, October 2026)
 % =========================================================================
@@ -102,7 +103,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.13.1').
+nkt_version('0.13.2').
 
 % =========================================================================
 % 1. FORMULAS
@@ -794,7 +795,7 @@ trans_step(G, C, D, rule(trans, Concl, [R1, R2, Sub], [N])) :-
     concl(Sub, Concl).
 
 % With ∧I_TL: y : A and z : ¬A at different labels give y : A ∧ ¬A,
-% hence y : ⊥ by ∧E and →E (article, Section A.8).
+% hence y : ⊥ by ∧E and →E.
 tl_clash(c(H, _, _, _, _), P) :-
     member(h(Y, A, PA), H), A \== bot,
     member(h(Z, imp(A, bot), PN), H), Z \== Y, !,
@@ -1012,7 +1013,7 @@ conn_layer(m(Fr, To, _F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
 % lower_trans(+Proof, -Proof1): every application of trans< is moved down
 % the proof as far as its two relational premisses remain available, i.e.
 % until the rule that discharges one of them (or the root). This is the
-% placement used in the appendix of the JHAP article (trans< just above
+% placement chosen for presentation (trans< just above
 % the FE that discharges x < t). Two applications that discharge the same
 % relation and meet on the way down are merged.
 
