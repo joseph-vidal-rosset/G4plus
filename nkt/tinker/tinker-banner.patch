@@ -4,7 +4,7 @@
      This is <a href="https://github.com/SWI-Prolog/tinker" target="_blank">SWI-Tinker</a>:
      <a href="https://www.swi-prolog.org" target="_blank">SWI-Prolog</a> running inside your browser</div>
    <div>Please consult our <a href="https://github.com/SWI-Prolog/tinker/wiki" target="_blank">Wiki for help</a></div>
-+  <div>Tense logic (Volpe): <a href="nkt/composer.html" target="_blank">nkt query builder</a></div>
++  <div>Temporal logic (Volpe): <a href="nkt/composer.html" target="_blank">nkt query builder</a></div>
    <div style="font-size: 11px; color: #666; margin-top: 5px; font-style: italic;">
        Last update: August 25, 2026
    </div>

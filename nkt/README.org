@@ -247,6 +247,9 @@ corresponding tag. The list of pages is in =site/site.pl=.
 
 * Changelog
 
+- 0.13.1 (2026-10-16) — terminology of Volpe's thesis: "temporal logic"
+  for the prover (query builder, banner), "tense logic" for Prior's
+  systems (the minimal tense logic Kt, the linear tense logic Kl).
 - 0.13.0 (2026-10-16) — query builder =web/composer.html= (sequent, symbol
   buttons, system, check boxes; opens SWI-Tinker with the query);
   =nkt_page/0= opens it from SWI-Tinker; =tinker/tinker-banner.patch= adds

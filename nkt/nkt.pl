@@ -1,7 +1,10 @@
 :- encoding(utf8).
 % =========================================================================
-% nkt.pl -- Countermodel search and proof search for Volpe's labeled
-%           natural deduction systems N(Kt) and N(Kl)
+% nkt.pl -- A temporal logic prover: countermodel search and proof search
+%           for Volpe's labeled natural deduction systems N(Kt), N(Kl)
+%           and their extensions (terminology as in Volpe's thesis: the
+%           genus is temporal logic; Kt is the minimal Priorean tense
+%           logic, Kl the linear tense logic)
 % =========================================================================
 %
 % Reference system: M. Volpe, Labeled Natural Deduction for Temporal
@@ -99,7 +102,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.13.0').
+nkt_version('0.13.1').
 
 % =========================================================================
 % 1. FORMULAS
