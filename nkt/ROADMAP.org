@@ -1,0 +1,120 @@
+#+TITLE: nkt — roadmap and decisions
+#+AUTHOR: Joseph Vidal-Rosset
+
+This file records the decisions taken and the work that remains, so that
+work can resume after an interruption without reconstructing the context.
+Last updated: 2026-10-16 (nkt 0.12.1, branch =nkt=, tag =nkt-v0.12.1=).
+
+* State (0.12.1)
+
+- Volpe's N(Kt) and N(Kl) (PhD thesis, Verona 2010, figs. 4.1-4.3), with
+  the extensions of section 4.2.3 for unbounded and dense time: ser_R,
+  ser_L, dens<. McTaggart's unsound rule ∧I_TL on request (=tl=).
+- Countermodel search by labeled trees, unsigned, in the style of Jeffrey
+  (1967) and Copeland ("Tense Trees", NDJFL 24, 1983); every countermodel
+  is checked by a model checker. For linear time the search first looks
+  for a strict finite linear order, then for a finite linear order with
+  clusters (reflexive points), unfolded by bulldozing (Segerberg 1970,
+  Burgess 1984); clusters are needed for unbounded or dense time.
+- Proof search (iterative deepening, bounded by =max_depth=, =geo_max=
+  and =inferences=); every proof is checked by an independent checker.
+- Output as G4+: ASCII and raw LaTeX; bussproofs (tree style) and
+  Klüwer's fitch.sty (flag style, eigenlabels in =\boxed{}=) rendered by
+  Ctrl-M in SWI-Tinker; the countermodel tree as qtree source only (in a
+  =center= environment, so that Org's LaTeX preview shows it as is).
+- =make site=: one page per derivation of the appendix of "How Russell had
+  already refuted McTaggart" (JHAP, submitted 14 Oct 2026, no. 7426), with
+  the qtree trees compiled to SVG, and links that open SWI-Tinker.
+- 172 tests (=make test=), run under SWI-Prolog 9.0.4 and 10.0.1.
+
+* Decisions
+
+- *Notation.* Tense operators P, F, G, H primitive, in bold in LaTeX and
+  in rule labels; ∧ primitive; ¬A := A → ⊥. ASCII: =~ & | => # |-=.
+- *Trees.* Unsigned (=b : φ=, =b : ¬φ=), never T/F (Joseph: "de loin").
+  Rules named as in Copeland: (¬¬), (∧), (¬∧), (→), (¬→), (F), (¬F), ...
+- *Images.* Either the rendering is perfect or only the source is given:
+  no MathJax rendering of trees (qtree source in Tinker; compiled SVG on
+  the site, by LaTeX itself).
+- *Systems by name*, directly in the options: =kt= (no condition on <, as
+  in Lemmon, Copeland, Volpe), =k4t= (transitive), =kl= (Volpe's Kl =
+  Venema's Lin), =linq= (Lin.Q, the logic of ℚ). Conditions =trans=,
+  =ser_r=, =ser_l=, =ser=, =dens= combine freely: they are independent
+  and compatible (ℚ satisfies them all). Beware: in Venema's chapter Kt
+  already includes transitivity.
+- *Rules and frames as data.* Relational rules in the table =geo_rule/2=
+  (premisses, branches with discharged relational assumptions,
+  eigenlabels); frame conditions as a list read by the trees and by the
+  model checker. A modal module adds lines to both.
+- *Work locally first*; the remote server is updated only with the final
+  version.
+- *English* for code comments, README, and the blog page.
+
+* Next (in order)
+
+1. *Composer page* (static HTML, produced by =make site=): sequent field,
+   symbol buttons (¬ ∧ ∨ → ⊥ ⊢ P F G H), choice of system (kt, k4t, kl,
+   linq), check boxes (ser_R, ser_L, dens, ∧I_TL); "Run" writes
+   =nkt("...", [...])= and opens SWI-Tinker with it (LZ-String hash, as
+   the appendix pages). Inspired by Wolfgang Schwarz's Tree Proof
+   Generator (https://www.umsu.de/trees/).
+2. *=nkt_page/0=* in Tinker: opens the composer page with
+   =_ := open(URL, "_blank")= (library(wasm); checked under swipl-wasm,
+   the plain form works, the dotted form =window.open(...)= did not);
+   always prints the URL as well (pop-up blockers; native SWI-Prolog).
+   To be tested in Joseph's Tinker once the page is online.
+3. *Blog page in Org, in English*: Prior's tense logic, Kt and its
+   extensions (table of systems and conditions), Volpe's labeled natural
+   deduction (what is implemented, what is not), unsigned trees and their
+   correspondence with natural deduction, countermodels with clusters,
+   how to use the prover (Tinker, composer page, options), link to the
+   JHAP appendix pages, references. Needed from Joseph: the header of an
+   existing blog post, the path under =~/Dropbox/org/blog/= and the
+   public URL.
+4. *Modal module* (decided): a separate module beside =nkt=, sharing a
+   common core (labeled formulas, =geo_rule= table, frame conditions,
+   unsigned trees, model checker):
+   - labeled natural deduction for modal logic (Simpson, Viganò): □I, □E,
+     ◇I, ◇E, with T, B, 4, 5, D and their combinations (K, D, T, B, K4,
+     K5, KD45, S4, S5, S4.3 ...); names usable as options, as for tense
+     logic; the frame conditions closed under implication (T gives D,
+     T + 5 gives S5, ...) to help the search;
+   - then a labeled sequent calculus in Negri's style (G3K, "Proof
+     analysis in modal logic", 2005): the =geo_rule= table is already her
+     scheme of geometric rules; bussproofs output as G4+; termination
+     with loop checks (Negri's bounds for K, T, S4);
+   - tests: the axioms of each system, inclusions, separating
+     countermodels.
+5. *Later.*
+   - Discrete time (relation ⊳, rules lin⊳, base<, discr<, split<;
+     Volpe's derivation of DISCR_R, fig. 4.4), for the Diodorus/Prior
+     work: Diodorean necessity □A := A ∧ GA gives S4.3 on dense time and
+     S4.3.1 on discrete time. Countermodels with ⊳ need care (immediate
+     successor inside clusters). First/last point (FIRST, FINAL) would
+     exclude ser_l/ser_r: refuse incompatible combinations with a
+     message.
+   - Volpe's N'(Kl) with an explicit relational theory (section 4.3):
+     normalization, subformula property; would also let conn< transport
+     relational formulas (a known limit: one instance of the schema
+     =three= in =tests/linear_cases.pl= is not proved).
+   - The Master Argument (Diodorus, Prior) as a test set.
+   - Merge the =nkt= branch into =main=; deploy =nkt.pl=,
+     =prover_loader.pl= and the site pages on the remote server; =make
+     site ARTICLE_URL=...= with the final URL of the blog article.
+
+* Notes for development
+
+- Test under SWI-Prolog 10 as well as 9: SWI-Prolog 10 may index a
+  predicate on another argument than the first and leave choicepoints
+  (fixed in 0.11.2 by looking up =geo_rule/2= by name only).
+  =make test SWIPL=/path/to/swipl-10= runs the suite with another binary.
+- The proof search has an inference bound (=inferences=, default
+  30 000 000): with ser_R, ser_L or dens< a failing search creates new
+  points; time limits are not reliable in SWI-Tinker (WebAssembly).
+- G4+ and nanoCoP declare global operators; =nkt.pl= declares the
+  standard ones locally (=tests/host_ops.pl= checks loading after G4+).
+- Org's LaTeX preview of a qtree block: =#+LATEX_HEADER: \usepackage{qtree}=
+  and =(setq org-preview-latex-default-process 'dvisvgm)= (dvipng drops
+  the branch lines drawn by pict2e).
+- Commands for Joseph: always chained with =&&=; the archive is unpacked
+  at the root of =~/Dropbox/G4plus=; emacs only, never nano or vi.
