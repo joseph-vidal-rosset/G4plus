@@ -167,6 +167,63 @@ query (the query is compressed with LZ-String in the URL hash, as read
 by =g4mic-share.js=; =site/lzstring.pl= is a Prolog port checked against
 the JavaScript library). =TINKER_URL== (empty) disables these links.
 
+* Modal logic (nkm)
+
+=nkm/2= reads the same core in the modal language: □A is G A and ◇A is
+F A, the relation is written R, and the modal systems are frame
+conditions on R. The derivations are in labeled natural deduction for
+modal logics in the style of Simpson (1994) and Viganò (2000): □I, □E,
+◇I, ◇E, and relational rules that discharge relational assumptions:
+refl, sym, eucl, ser (=ser_R=) and trans (=trans<=). The countermodel
+tree, the model checker and the proof checker are those of nkt.
+
+#+begin_src prolog
+  ?- nkm("[](p => q) => ([]p => []q)").        % K (default)
+  ?- nkm("□p → □□p", s4).
+  ?- nkm("◇p → □◇p", s4).                      % countermodel
+  ?- nkm("w : □p, w R v ⊢ v : p", k).
+  ?- nkm("p → □◇p", [k4, sym]).
+  ?- nkm_help.
+#+end_src
+
+A formula without a label is at the world w, and a formula alone is a
+theorem to prove. Systems: =k=, =d= (serial), =t= (reflexive), =b=
+(reflexive, symmetric), =k4= (transitive), =s4=, =s5= (reflexive,
+symmetric, transitive), =k5= (euclidean), =kd45=, =kb=; conditions
+=refl=, =sym=, =trans=, =eucl=, =ser=, combined freely. The query builder
+is =composer/modal.html= (=nkm_page.= opens it).
+
+** Fitch style with worlds
+
+The Fitch proof follows F. B. Fitch, /Symbolic Logic/ (1952), sections
+11 and 12, with the worlds kept as labels. The subproof of □I, of ◇E and
+of ser is a /strict subproof/, marked □ in the margin, whose flag is its
+world; the relation to that world is implicit and is not written as a
+line. Before printing, the derivation is rewritten (=strict_proof/2=)
+and the rewritten derivation is checked by the same checker:
+
+| rule | Fitch                                    | frame  |
+|------+------------------------------------------+--------|
+| R□   | □A outside, A inside the strict subproof | K      |
+| R4   | □A reiterated as □A (Fitch's own reit)   | trans  |
+| □E   | □A gives A at the same world (nec elim)  | refl   |
+| ◇I   | A gives ◇A at the same world (pos int)   | refl   |
+| ◇E   | pos elim: ◇A, strict subproof A ... C: ◇C | K      |
+
+trans followed by □E becomes two reiterations, and refl followed by □E
+becomes Fitch's nec elim; a ◇E whose subproof ends by ◇I from its own
+world becomes Fitch's pos elim (12.3), the subproof ending with C; □A → □□A in S4 is then Fitch's proof 11.8, and
+K his proof 11.12. Fitch's system is S4 (section 11.9): for sym and eucl
+(B, K5, S5) the relational subproofs stay, with explicit lines w R v. The
+option =fitch(labelled)= gives the labelled presentation of Simpson and
+Viganò; the tree-style derivation is always labelled.
+
+In LaTeX, the first line of a strict subproof is written with Klüwer's
+=\fitchmodalh{\Box}= in place of =\fh=, which puts □ to the left of
+the vertical line, and its flag is the world alone (=\boxed{s}=). The
+renderer of SWI-Tinker learns this command from
+=tinker/fitch-modal-patch.py=, which =tinker/deploy-composer.sh= runs.
+
 * Query builder
 
 =web/composer.html= is a self-contained page (lz-string 1.5.0 inlined)
@@ -220,6 +277,9 @@ when that file exists (=private/= is not under version control), else in
 - =tests/test_volpe.pl= — the derivations of Volpe's thesis, chapter 4
   (KG, GP, TRANS_R, CONN_R, SER_R, DENS_R and their mirror images): the
   prover must find each with the same rules, in the same order
+- =tests/test_modal.pl= — the modal language: K and the dualities, the
+  axioms T, D, B, 4, 5 derived in their systems and refuted without
+  their condition, the agreement of tree and countermodel search
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_linear.pl= — 57 instances of schemas characteristic of
   linear time (=tests/linear_cases.pl=), proved with conn< and trans<
@@ -253,6 +313,25 @@ when that file exists (=private/= is not under version control), else in
 
 * Changelog
 
+- 0.15.0 (2026-10-17) — modal Fitch proofs in Fitch's style (1952): strict
+  subproofs marked □ in the margin, the world as flag, implicit relation;
+  derived rules R□, R4, □E (nec elim), ◇I (pos int), ◇E (pos elim) obtained by rewriting
+  the derivation (=strict_proof/2=), checked by the checker (rules
+  =boxT=, =diaT=, =box4=, =posE=). Option =fitch(labelled)= for the former
+  presentation. In LaTeX, =\fitchmodalh{\Box}= (Klüwer) for the first
+  line of a strict subproof; =tinker/fitch-modal-patch.py= teaches it to
+  the Fitch renderer of tinker.html (□ left of the vertical line), and
+  keeps the space between a rule and its line numbers (trans 2,3 was
+  shown as trans2,3). Tests in =tests/test_modal.pl=.
+
+- 0.14.0 (2026-10-17) — modal logic: =nkm/1,2,3=, =nkm_help/0=,
+  =nkm_page/0=. □ and ◇ (ASCII [] and <>) on the core of nkt (G and F);
+  relational rules refl, sym, eucl added to the table =geo_rule/2=, and
+  the corresponding frame conditions to the countermodel search, the
+  display tree and the model checker; modal systems K, D, T, B, K4, S4,
+  S5, K5, KD45, KB by name; display in the modal language (□I, ◇E,
+  w R v, (¬□), "new world"). Query builder =composer/modal.html=; the
+  builders link to one another. Tests: =tests/test_modal.pl=.
 - 0.13.5 (2026-10-17) — the query builder uses the stylesheet and script
   shared with the other builders of SWI-Tinker (=composer/= at the root
   of the repository: =composer.css=, =composer.js=, =lz-string.min.js=,

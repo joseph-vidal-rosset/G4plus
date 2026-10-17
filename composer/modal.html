@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nkm — modal logic prover</title>
+<link rel="stylesheet" href="composer.css">
+</head>
+<body>
+<main>
+<nav class="builders">Query builders: <a href="g4.html">propositional and first-order logic (G4+)</a> · <a href="../nkt/composer.html">temporal logic (Volpe)</a> · <b>modal logic</b></nav>
+<h1>nkm — a prover for modal logic</h1>
+<p class="sub">Countermodels and derivations in labeled natural deduction for modal logics, in the style of Simpson and Viganò, on the core of the temporal prover nkt. Write a formula or a sequent, choose a system, and run it in SWI-Tinker.</p>
+
+<div class="panel">
+  <label class="title" for="seq">Formula or sequent</label>
+  <div class="symbols"><span>insert:</span>
+    <button type="button" data-s="□" title="necessarily ([])">□</button>
+    <button type="button" data-s="◇" title="possibly (&lt;&gt;)">◇</button>
+    <button type="button" data-s="¬" title="negation (~)">¬</button>
+    <button type="button" data-s=" ∧ " title="conjunction (&amp;)">∧</button>
+    <button type="button" data-s=" ∨ " title="disjunction (|)">∨</button>
+    <button type="button" data-s=" → " title="conditional (=&gt;)">→</button>
+    <button type="button" data-s="⊥" title="falsum (#)">⊥</button>
+    <button type="button" data-s=" ⊢ " title="turnstile (|-)">⊢</button>
+    <button type="button" data-s=" : " title="v : A: A is true at the world v">:</button>
+    <button type="button" data-s=" R " title="w R v: v is accessible from w">R</button>
+  </div>
+  <input id="seq" type="text" spellcheck="false" autocomplete="off"
+         value="□p → □□p">
+  <div class="hint">A formula, or premisses separated by commas, then ⊢ and a conclusion. A formula without a label is at the world w; write <code>v : p</code> and <code>w R v</code> for other worlds. ASCII also works: <code>[] &lt;&gt; ~ &amp; | =&gt; # |-</code>.</div>
+
+  <label class="title">System</label>
+  <div class="choices" id="systems">
+    <label title="no condition on R"><input type="radio" name="sys" value="k"> K</label>
+    <label title="serial"><input type="radio" name="sys" value="d"> D</label>
+    <label title="reflexive"><input type="radio" name="sys" value="t"> T</label>
+    <label title="reflexive, symmetric"><input type="radio" name="sys" value="b"> B</label>
+    <label title="transitive"><input type="radio" name="sys" value="k4"> K4</label>
+    <label title="reflexive, transitive"><input type="radio" name="sys" value="s4" checked> S4</label>
+    <label title="reflexive, symmetric, transitive"><input type="radio" name="sys" value="s5"> S5</label>
+    <label title="euclidean"><input type="radio" name="sys" value="k5"> K5</label>
+    <label title="serial, transitive, euclidean"><input type="radio" name="sys" value="kd45"> KD45</label>
+  </div>
+
+  <label class="title">R is also</label>
+  <div class="choices" id="conds">
+    <label title="rule ser"><input type="checkbox" value="ser"> serial</label>
+    <label title="rule refl"><input type="checkbox" value="refl"> reflexive</label>
+    <label title="rule sym"><input type="checkbox" value="sym"> symmetric</label>
+    <label title="rule trans"><input type="checkbox" value="trans"> transitive</label>
+    <label title="rule eucl"><input type="checkbox" value="eucl"> euclidean</label>
+  </div>
+
+  <label class="title">Other</label>
+  <div class="choices">
+    <label title="Unicode trees and Fitch proofs instead of LaTeX"><input type="checkbox" id="text"> plain text output</label>
+    <label title="relations as lines, without strict subproofs"><input type="checkbox" id="labelled"> labelled Fitch proof</label>
+  </div>
+
+  <div id="query"></div>
+  <div class="actions">
+    <button type="button" id="run">Run in SWI-Tinker</button>
+    <button type="button" id="copy">Copy the query</button>
+    <select id="examples" aria-label="Examples">
+      <option value="">Examples…</option>
+    </select>
+  </div>
+</div>
+
+<h2>How to read the answer</h2>
+<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland, with worlds as labels). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, the prover searches for a derivation in labeled natural deduction and checks it: the rules □I, □E, ◇I, ◇E, and for the frame conditions the relational rules refl, sym, trans, eucl and ser, which discharge relational assumptions. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
+<p>The Fitch proof follows Fitch's <i>Symbolic Logic</i> (1952, §§ 11–12), with the worlds kept as labels: □ in the margin marks a strict subproof, whose flag is its world, and the relation to that world is implicit. <b>R□</b> reiterates □A into the strict subproof as A (K); <b>R4</b> reiterates □A as □A (transitivity: Fitch's own system, S4); <b>□E</b> gives A from □A at the same world (reflexivity: Fitch's nec elim), and <b>◇I</b> gives ◇A from A there (pos int); <b>◇E</b> is Fitch's pos elim, which gives ◇C from ◇A and a strict subproof from A to C. Fitch's system stops at S4: for symmetry and euclideanity (B, K5, S5) the relational subproofs stay, with explicit lines w R v. The tree-style derivation is the labelled one of Simpson and Viganò; check “labelled Fitch proof” to write the relations as lines in the Fitch proof as well.</p>
+<table>
+<tr><th>system</th><th>conditions on R</th><th>characteristic axiom</th></tr>
+<tr><td>K</td><td>none</td><td>□(p → q) → (□p → □q)</td></tr>
+<tr><td>D</td><td>serial</td><td>□p → ◇p</td></tr>
+<tr><td>T</td><td>reflexive</td><td>□p → p</td></tr>
+<tr><td>B</td><td>reflexive, symmetric</td><td>p → □◇p</td></tr>
+<tr><td>K4</td><td>transitive</td><td>□p → □□p</td></tr>
+<tr><td>S4</td><td>reflexive, transitive</td><td>T and 4</td></tr>
+<tr><td>S5</td><td>reflexive, symmetric, transitive</td><td>◇p → □◇p</td></tr>
+<tr><td>K5</td><td>euclidean</td><td>◇p → □◇p</td></tr>
+<tr><td>KD45</td><td>serial, transitive, euclidean</td><td>D, 4 and 5 (belief)</td></tr>
+</table>
+<p class="hint">The conditions can be added to any system, for instance K4 with a symmetric R.</p>
+
+<footer>
+nkm, by Joseph Vidal-Rosset, on the core of nkt, after A. Simpson, <i>The Proof Theory and Semantics of Intuitionistic Modal Logic</i> (PhD thesis, Edinburgh, 1994) and L. Viganò, <i>Labelled Non-Classical Logics</i> (Kluwer, 2000).
+In SWI-Tinker, <code>nkm_help.</code> lists the systems and options.
+</footer>
+</main>
+
+<script src="lz-string.min.js"></script>
+<script src="composer.js"></script>
+<script>
+(function () {
+  "use strict";
+  var EXAMPLES = [
+    ["K: □(p → q) → (□p → □q)", "□(p → q) → (□p → □q)", "k", []],
+    ["Duality: ¬◇¬p → □p", "¬◇¬p → □p", "k", []],
+    ["T: □p → p", "□p → p", "t", []],
+    ["T is not valid in K: a countermodel", "□p → p", "k", []],
+    ["D: □p → ◇p", "□p → ◇p", "d", []],
+    ["B: p → □◇p", "p → □◇p", "b", []],
+    ["4: □p → □□p", "□p → □□p", "s4", []],
+    ["5: ◇p → □◇p in S5", "◇p → □◇p", "s5", []],
+    ["5 is not valid in S4: a countermodel", "◇p → □◇p", "s4", []],
+    ["S5: ◇□p → □p", "◇□p → □p", "s5", []],
+    ["KD45: □p → ◇p", "□p → ◇p", "kd45", []],
+    ["With worlds: w : □p, w R v ⊢ v : p", "w : □p, w R v ⊢ v : p", "k", []],
+    ["□ does not distribute over ∨", "□(p ∨ q) → □p ∨ □q", "k", []]
+  ];
+  var seq = document.getElementById("seq");
+  var conds = Array.prototype.slice.call(document.querySelectorAll("#conds input"));
+  var text = document.getElementById("text");
+  var labelled = document.getElementById("labelled");
+  function system() { return document.querySelector("input[name=sys]:checked").value; }
+  function quote(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+
+  Composer.init({
+    tinker: "https://g4-mic.vidal-rosset.net/wasm/tinker",
+    query: function () {
+      var opts = [system()];
+      conds.forEach(function (c) { if (c.checked) opts.push(c.value); });
+      if (text.checked) opts.push("output(text)");
+      if (labelled.checked) opts.push("fitch(labelled)");
+      var o = opts.length === 1 ? opts[0] : "[" + opts.join(", ") + "]";
+      return "nkm(" + quote(seq.value.trim()) + ", " + o + ").";
+    },
+    onChange: function (el) {
+      if (el.name === "sys") conds.forEach(function (c) { c.checked = false; });
+    },
+    examples: EXAMPLES.map(function (ex) {
+      return { label: ex[0], apply: function () {
+        seq.value = ex[1];
+        document.querySelector("input[name=sys][value=" + ex[2] + "]").checked = true;
+        conds.forEach(function (c) { c.checked = ex[3].indexOf(c.value) >= 0; });
+      } };
+    })
+  });
+})();
+</script>
+</body>
+</html>

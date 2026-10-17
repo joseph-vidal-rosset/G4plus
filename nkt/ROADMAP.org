@@ -3,7 +3,7 @@
 
 This file records the decisions taken and the work that remains, so that
 work can resume after an interruption without reconstructing the context.
-Last updated: 2026-10-16 (nkt 0.13.5, branch =nkt=).
+Last updated: 2026-10-17 (nkt 0.15.0, branch =nkt=).
 
 * State (0.12.1)
 
@@ -94,6 +94,26 @@ Last updated: 2026-10-16 (nkt 0.13.5, branch =nkt=).
    are spaced, since Prolog glues ]:? or =>~ into one atom); the nkt
    builder uses the core; =nkt/tinker/deploy-composer.sh= installs them
    and updates the banner. The modal builder will use the same core.
+3d. *Modal module, step 1 done (2026-10-17, 0.14.0)*: =nkm/2= on the
+   core of nkt (choice of Joseph: nkt first, G4+ by translation next).
+   Next steps: (a) the standard translation into G4+ (formula + frame
+   axioms -> FOL problem), which also gives the logic level (minimal,
+   intuitionistic, classical: Simpson's IK, to be checked in his thesis,
+   ch. 3) — G4+ 1.4 proves K, T, B, D, dualities in minimal logic, and
+   4 and 5 only through nanoCoP (to look at); (b) S4.3 and other
+   connected systems; (c) a blog page on modal logic.
+3e. *Fitch's style for modal proofs (2026-10-17, 0.15.0)*, at Joseph's
+   request ("on ne retrouve pas le Box en marge"), as a mix he approved:
+   Fitch 1952's strict subproofs (□ in the margin) with the worlds kept as
+   flags and labels, because they show the correspondence with the
+   temporal logics. The derivation is rewritten before printing
+   (=strict_proof/2=: trans + □E -> R4 and R□, refl + □E -> □E) and the
+   result checked. Fitch stops at S4: sym and eucl stay as relational
+   subproofs. =fitch(labelled)= keeps the old presentation. The □ is in
+   the margin (Joseph: "le Box ne doit-il pas être dans la marge et pas
+   dans le drapeau?"): Klüwer's =\fitchmodalh{\Box}=, taught to the
+   SVG renderer of tinker.html (inline script, parseFitchLine and
+   generateFitchSVG) by =tinker/fitch-modal-patch.py=.
 4. *Modal module* (decided): a separate module beside =nkt=, sharing a
    common core (labeled formulas, =geo_rule= table, frame conditions,
    unsigned trees, model checker):

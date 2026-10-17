@@ -24,7 +24,11 @@
 %        on explicit request only, the unsound rule ∧I_TL (∧I across
 %        labels: b : A and c : B give b : A ∧ B).
 %        Frame conditions (countermodels) and relational rules (proofs)
-%        are tables (sections 4a and 5a), to be extended by a modal module.
+%        are tables (sections 4a and 5a).
+% Modal logic (nkm/2): □ and ◇ are read as G and F, the relation is
+%        written R, and the modal systems are frame conditions (refl, sym,
+%        eucl, ser, trans): labeled natural deduction for modal logics in
+%        the style of Simpson (1994) and Viganò (2000), on the same core.
 %
 % Pipeline (nkt/2):
 %   1. countermodel search by labeled trees (unsigned trees after Jeffrey
@@ -69,6 +73,7 @@
 
 :- module(nkt, [ nkt_version/1,
                  nkt/1, nkt/2, nkt/3,
+                 nkm/1, nkm/2, nkm/3, nkm_help/0, nkm_page/0,
                  nkt_parse/3, nkt_parse_lf/2,
                  nkt_countermodel/5,
                  nkt_prove/4, nkt_limit_reached/0, nkt_help/0, nkt_page/0,
@@ -103,7 +108,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.13.5').
+nkt_version('0.15.0').
 
 % =========================================================================
 % 1. FORMULAS
@@ -117,13 +122,26 @@ or_f(A, B, imp(imp(A, bot), B)).
 
 is_and(and(A, B), A, B).
 
+% The language: temporal (default) or modal (nkm/2). In the modal
+% language □ is read as G and ◇ as F, the relation is written R, and the
+% frame conditions are those of the modal systems (refl, sym, trans, eucl,
+% ser): the search, the checker and the renderers are the same.
+lang(L) :- ( nb_current(nkt_lang, modal) -> L = modal ; L = temporal ).
+modal :- nb_current(nkt_lang, modal).
+
+with_lang(L, G) :-
+    (   nb_current(nkt_lang, L0) -> true ; L0 = temporal ),
+    setup_call_cleanup(nb_setval(nkt_lang, L), G, nb_setval(nkt_lang, L0)).
+
 % =========================================================================
 % 2. PARSER
 % =========================================================================
 
 nkt_parse(Text, Premisses, Conclusion) :-
     text_chars(Text, Cs),
-    tokens(Cs, Toks),
+    tokens(Cs, Toks0),
+    % modal language: a formula alone is a theorem to prove
+    (   modal, \+ memberchk(turn, Toks0) -> Toks = [turn|Toks0] ; Toks = Toks0 ),
     (   phrase(sequent(Premisses, Conclusion), Toks)
     ->  true
     ;   throw(error(syntax_error(nkt_sequent), Text))
@@ -162,6 +180,11 @@ tokens(['('|Cs], [lp|Ts]) :- !, tokens(Cs, Ts).
 tokens([')'|Cs], [rp|Ts]) :- !, tokens(Cs, Ts).
 tokens([','|Cs], [comma|Ts]) :- !, tokens(Cs, Ts).
 tokens([':'|Cs], [colon|Ts]) :- !, tokens(Cs, Ts).
+tokens(['<','>'|Cs], [dia|Ts]) :- !, tokens(Cs, Ts).
+tokens(['[',']'|Cs], [box|Ts]) :- !, tokens(Cs, Ts).
+tokens(['□'|Cs], [box|Ts]) :- !, tokens(Cs, Ts).
+tokens(['◇'|Cs], [dia|Ts]) :- !, tokens(Cs, Ts).
+tokens(['◊'|Cs], [dia|Ts]) :- !, tokens(Cs, Ts).
 tokens(['<'|Cs], [lt|Ts]) :- !, tokens(Cs, Ts).
 tokens(['≺'|Cs], [lt|Ts]) :- !, tokens(Cs, Ts).
 tokens([C|Cs], [id(A)|Ts]) :-
@@ -185,7 +208,10 @@ sequent([], C) --> [turn], item(C), { C = lf(_, _) }.
 premisses([P|Ps]) --> item(P), ( [comma] -> premisses(Ps) ; { Ps = [] } ).
 
 item(rel(A, B)) --> [id(A), lt, id(B)], !.
-item(lf(L, F)) --> [id(L), colon], form(F).
+item(rel(A, B)) --> { modal }, [id(A), id('R'), id(B)], !.
+item(lf(L, F)) --> [id(L), colon], !, form(F).
+% modal language: an unlabeled formula is at the world w
+item(lf(w, F)) --> { modal }, form(F).
 
 form(F) --> disj(A), ( [imp] -> form(B), { F = imp(A, B) } ; { F = A } ).
 
@@ -199,8 +225,11 @@ conj_rest(A, A) --> [].
 
 unary(F) --> [neg], !, unary(A), { neg_f(A, F) }.
 unary(bot) --> [bot], !.
+unary(g(F)) --> [box], !, unary(F).
+unary(f(F)) --> [dia], !, unary(F).
 unary(F) --> [lp], !, form(F), [rp].
-unary(F) --> [id(A)], { atom_chars(A, Cs) }, id_unary(Cs, F).
+unary(F) --> [id(A)], { atom_chars(A, Cs) },
+    (   { modal } -> { F = at(A) } ; id_unary(Cs, F) ).
 
 id_unary(['P'], p(X)) --> !, unary(X).
 id_unary(['F'], f(X)) --> !, unary(X).
@@ -223,8 +252,8 @@ fmt_item(M, lf(L, F), S) :- !,
     fmt_label(M, L, LS), fmt_f(M, F, 0, FS),
     format(atom(S), '~w : ~w', [LS, FS]).
 fmt_item(M, rel(A, B), S) :- !,
-    fmt_label(M, A, AS), fmt_label(M, B, BS),
-    format(atom(S), '~w < ~w', [AS, BS]).
+    fmt_label(M, A, AS), fmt_label(M, B, BS), rel_sym(M, R),
+    format(atom(S), '~w ~w ~w', [AS, R, BS]).
 fmt_item(M, F, S) :- fmt_f(M, F, 0, S).
 
 fmt_label(latex, L, S) :- !, latex_escape(L, S).
@@ -265,9 +294,23 @@ fmt_f(M, bot, _, S) :- !, sym(M, bot, S).
 fmt_f(latex, at(A), _, S) :- !, latex_escape(A, S).
 fmt_f(_, at(A), _, A).
 
-% tense operators: bold in LaTeX (\mathbf{P}Q), plain in text
+% tense operators: bold in LaTeX (\mathbf{P}Q), plain in text; in the
+% modal language G and F are written □ and ◇
+tense_op(M, X, O) :- modal, modal_op(M, X, O), !.
 tense_op(latex, X, O) :- !, format(atom(O), '\\mathbf{~w}', [X]).
 tense_op(_, X, X).
+
+modal_op(latex, 'G', '\\Box ').
+modal_op(latex, 'F', '\\Diamond ').
+modal_op(ascii, 'G', '[]').
+modal_op(ascii, 'F', '<>').
+modal_op(_, 'G', '□').
+modal_op(_, 'F', '◇').
+
+% the relation: b < c (temporal), w R v (modal)
+rel_sym(latex, '\\mathrel{R}') :- modal, !.
+rel_sym(_, 'R') :- modal, !.
+rel_sym(_, '<').
 
 paren(Ctx, Prec, S0, S) :-
     (   Ctx > Prec -> atomic_list_concat(['(', S0, ')'], S) ; S = S0 ).
@@ -347,8 +390,21 @@ cm_iterate(K, Max, St, Frame, Prems, Concl, Result) :-
     ;   Result = unknown
     ).
 
-rel_closure(F, R, RC) :-
-    (   fhas(F, trans) -> trans_closure(R, RC) ; RC = R ).
+% the relation closed under the universal frame conditions: transitivity,
+% and for the modal systems reflexivity, symmetry, euclideanness
+rel_closure(F, Ls, R, RC) :-
+    (   fhas(F, refl) -> findall(X-X, member(X, Ls), Rf0), sort(Rf0, Rf), ord_union(R, Rf, R1)
+    ;   R1 = R ),
+    rel_close(F, R1, RC).
+
+rel_close(F, R, RC) :-
+    findall(E, rel_step(F, R, E), New0), sort(New0, New),
+    ord_union(R, New, R1),
+    (   R1 == R -> RC = R ; rel_close(F, R1, RC) ).
+
+rel_step(F, R, A-C) :- fhas(F, trans), member(A-B, R), member(B-C, R).
+rel_step(F, R, B-A) :- fhas(F, sym), member(A-B, R).
+rel_step(F, R, B-C) :- fhas(F, eucl), member(A-B, R), member(A-C, R).
 
 trans_closure(R, RC) :-
     findall(A-C, (member(A-B, R), member(B-C, R)), New0),
@@ -378,7 +434,7 @@ cm_det1(Sig, _, tt(L, A)) :- member(tt(L, and(A, _)), Sig).
 cm_det1(Sig, _, tt(L, B)) :- member(tt(L, and(_, B)), Sig).
 
 cm_saturate(Frame, K, st(Sig0, Rel0, Ls, Eqs), Open) :-
-    rel_closure(Frame, Rel0, RC),
+    rel_closure(Frame, Ls, Rel0, RC),
     \+ cm_closed(Frame, Sig0, RC),
     cm_det(Sig0, RC, New),
     (   New \== []
@@ -532,7 +588,7 @@ need_edges(dens(X, Z), Y, [X-Y, Y-Z], 'dens<', [r(X, Z)]).
 % model(Worlds, Rel, Val, Lambda): Val = [Atom-Worlds], Lambda = [Label-World]
 
 cm_model(Frame, st(Sig, Rel, Ls, Eqs), model(Ls, RC, Val, Lambda)) :-
-    rel_closure(Frame, Rel, RC),
+    rel_closure(Frame, Ls, Rel, RC),
     findall(Q, member(tt(_, at(Q)), Sig), Qs0),
     findall(Q, member(ff(_, at(Q)), Sig), Qs1),
     append(Qs0, Qs1, Qs2), sort(Qs2, Qs),
@@ -562,6 +618,11 @@ eval(M, W, and(A, B)) :- !, eval(M, W, A), eval(M, W, B).
 % the model checker: every condition of the frame, read on the finite model
 frame_ok(F, model(Ws, R, _, _)) :-
     (   fhas(F, trans) -> trans_closure(R, RC), RC == R ; true ),
+    (   fhas(F, refl) -> forall(member(X, Ws), memberchk(X-X, R)) ; true ),
+    (   fhas(F, sym) -> forall(member(X-Y, R), memberchk(Y-X, R)) ; true ),
+    (   fhas(F, eucl)
+    ->  forall(( member(X-Y, R), member(X-Z, R) ), memberchk(Y-Z, R))
+    ;   true ),
     (   fhas(F, conn)
     ->  forall(( member(X, Ws), member(Y, Ws), X \== Y ),
                ( memberchk(X-Y, R) ; memberchk(Y-X, R) ))
@@ -829,12 +890,17 @@ tl_clash(c(H, _, _, _, _), P) :-
 % The labels in Fresh are eigenlabels: they occur neither in the
 % conclusion nor in an open assumption other than the discharged ones.
 % Volpe, section 4.2.3: ser_R, ser_L (unbounded time), dens< (dense time).
-% A modal system would add here refl, symm, eucl, ser, ... in the same way;
-% the search, the checker and the renderers read only this table.
+% The modal systems add refl, sym and eucl (Simpson 1994, Viganò 2000:
+% relational rules with discharged assumptions); ser_R is the rule of D,
+% and trans< that of 4. The search, the checker and the renderers read
+% only this table.
 
 geo_rule(ser_r, r([A, B], [B], [], [[rel(A, B)]])).
 geo_rule(ser_l, r([A, B], [A], [], [[rel(A, B)]])).
 geo_rule(dens, r([A, B, Z], [Z], [rel(A, B)], [[rel(A, Z), rel(Z, B)]])).
+geo_rule(refl, r([A], [], [], [[rel(A, A)]])).
+geo_rule(sym, r([A, B], [], [rel(A, B)], [[rel(B, A)]])).
+geo_rule(eucl, r([A, B, C], [], [rel(A, B), rel(A, C)], [[rel(B, C)]])).
 
 % Lookup by name only, then unification: with several bound arguments,
 % SWI-Prolog 10 may index on another argument than the name and leave a
@@ -863,17 +929,38 @@ geo_trigger(G, C, dens, [A, B, _]) :-
     ;   member(h(A, g(g(_)), _), H) ; member(h(B, h(h(_)), _), H)
     ).
 
+% refl at L, sym on A < B, eucl on A < B, A < C: the new relation gives a
+% new consequence by GE (□E) at its source, or the goal is F... (◇...) there
+geo_trigger(G, C, refl, [L]) :-
+    C = c(H, R, U, _, _),
+    (   G = lf(L, f(_)) ; member(h(L, g(_), _), H) ),
+    \+ member(r(L, L, _), R), \+ memberchk(geo(refl, L), U).
+geo_trigger(G, C, sym, [A, B]) :-
+    C = c(H, R, U, _, _),
+    member(r(A, B, _), R), A \== B,
+    \+ member(r(B, A, _), R), \+ memberchk(geo(sym, A, B), U),
+    (   G = lf(B, f(_)) ; member(h(B, g(_), _), H) ).
+geo_trigger(G, C, eucl, [A, B, Cc]) :-
+    C = c(H, R, U, _, _),
+    member(r(A, B, _), R), member(r(A, Cc, _), R),
+    \+ member(r(B, Cc, _), R), \+ memberchk(geo(eucl, B, Cc), U),
+    (   G = lf(B, f(_)) ; member(h(B, g(_), _), H) ).
+
 geo_used(ser_r, [L, _], geo(ser_r, L)).
+geo_used(refl, [L], geo(refl, L)).
+geo_used(sym, [A, B], geo(sym, A, B)).
+geo_used(eucl, [_, B, C], geo(eucl, B, C)).
 geo_used(ser_l, [_, L], geo(ser_l, L)).
 geo_used(dens, [A, B, _], geo(dens, A, B)).
 
-% at most geo_max(N) applications on a branch (default 4): ser_R, ser_L and
-% dens< can create points without end
+% at most geo_max(N) applications on a branch (default 4) of the rules that
+% create points (ser_R, ser_L, dens<), which could do so without end
 geo_step(G, C, D, rule(geo(Name, Inst), Concl, Ps, [N])) :-
     C = c(_, _, U0, _, O),
     option(geo_max(GMax), O, 4),
-    aggregate_all(count, ( member(X, U0), functor(X, geo, _) ), NG), NG < GMax,
-    member(Name, [ser_r, ser_l, dens]), memberchk(Name, O),
+    aggregate_all(count, ( member(X, U0), X =.. [geo, Nm|_],
+                           memberchk(Nm, [ser_r, ser_l, dens]) ), NG), NG < GMax,
+    member(Name, [refl, sym, eucl, ser_r, ser_l, dens]), memberchk(Name, O),
     geo(Name, Inst, Fresh, Prems, Branches),
     geo_trigger(G, C, Name, Inst),
     ctx_labels(G, C, Ls0),
@@ -1185,6 +1272,16 @@ rule_ok(gE, lf(Y, A), [lf(L, g(A)), rel(L, Y)], [], _, [O1, O2], Open) :-
     append(O1, O2, Open).
 rule_ok(hE, lf(Y, A), [lf(L, h(A)), rel(Y, L)], [], _, [O1, O2], Open) :-
     append(O1, O2, Open).
+% derived rules of the strict Fitch presentation (see strict_proof/2)
+rule_ok(boxT, lf(L, A), [lf(L, g(A))], [], O, [O1], O1) :- memberchk(refl, O).
+rule_ok(diaT, lf(L, f(A)), [lf(L, A)], [], O, [O1], O1) :- memberchk(refl, O).
+rule_ok(posE(X), lf(B, f(C)), [lf(B, f(A)), lf(X, C)], Ms, _, [O1, O2], Open) :-
+    X \== B,
+    discharge(O2, Ms, [lf(X, A), rel(B, X)], O2r),
+    \+ label_in_open(X, O1), \+ label_in_open(X, O2r),
+    append(O1, O2r, Open).
+rule_ok(box4, lf(Y, g(A)), [lf(L, g(A)), rel(L, Y)], [], O, [O1, O2], Open) :-
+    memberchk(trans, O), append(O1, O2, Open).
 rule_ok(trans, C, [rel(A, B), rel(B, D), C], Ms, O, [O1, O2, O3], Open) :-
     ( memberchk(trans, O) ; memberchk(conn, O) ),
     discharge(O3, Ms, [rel(A, D)], O3r),
@@ -1229,6 +1326,11 @@ item_mentions(rel(A, B), X) :- ( A == X ; B == X ).
 % 8. RENDERING: text trees and bussproofs
 % =========================================================================
 
+% PI, GE, ... ; □I, ◇E, ... in the modal language
+rule_name(M, R, N) :- tense_rule(R, O, X), !,
+    tense_op(M, O, OD),
+    (   M == latex -> format(atom(N), '~w\\mathrm{~w}', [OD, X]) ; atom_concat(OD, X, N) ).
+rule_name(M, trans, N) :- modal, !, ( M == latex -> N = '\\mathrm{trans}' ; N = trans ).
 rule_name(text, impI, '→I').
 rule_name(text, impE, '→E').
 rule_name(text, botE, '⊥E').
@@ -1236,15 +1338,7 @@ rule_name(text, andI, '∧I').
 rule_name(text, andI_TL, '∧I_TL').
 rule_name(text, andE1, '∧E1').
 rule_name(text, andE2, '∧E2').
-rule_name(text, pI, 'PI').
-rule_name(text, fI, 'FI').
-rule_name(text, pE(_), 'PE').
-rule_name(text, fE(_), 'FE').
 rule_name(text, trans, 'trans<').
-rule_name(text, gI(_), 'GI').
-rule_name(text, hI(_), 'HI').
-rule_name(text, gE, 'GE').
-rule_name(text, hE, 'HE').
 rule_name(text, conn(_, _), 'conn<').
 rule_name(M, geo(Name, _), S) :- geo_name(M, Name, S).
 rule_name(latex, impI, '{\\to}\\mathrm{I}').
@@ -1254,17 +1348,20 @@ rule_name(latex, andI, '{\\land}\\mathrm{I}').
 rule_name(latex, andI_TL, '{\\land}\\mathrm{I}_{TL}').
 rule_name(latex, andE1, '{\\land}\\mathrm{E}_1').
 rule_name(latex, andE2, '{\\land}\\mathrm{E}_2').
-rule_name(latex, pI, '\\mathbf{P}\\mathrm{I}').
-rule_name(latex, fI, '\\mathbf{F}\\mathrm{I}').
-rule_name(latex, pE(_), '\\mathbf{P}\\mathrm{E}').
-rule_name(latex, fE(_), '\\mathbf{F}\\mathrm{E}').
 rule_name(latex, trans, '\\mathrm{trans}_<').
-rule_name(latex, gI(_), '\\mathbf{G}\\mathrm{I}').
-rule_name(latex, hI(_), '\\mathbf{H}\\mathrm{I}').
-rule_name(latex, gE, '\\mathbf{G}\\mathrm{E}').
-rule_name(latex, hE, '\\mathbf{H}\\mathrm{E}').
 rule_name(latex, conn(_, _), '\\mathrm{conn}_<').
 
+% in the modal language ser_R is the rule ser of D
+geo_name(M, ser_r, S) :- modal, !, ( M == text -> S = ser ; M == latex -> S = '\\mathrm{ser}' ; S = ser ).
+geo_name(text, refl, refl).
+geo_name(text, sym, sym).
+geo_name(text, eucl, eucl).
+geo_name(latex, refl, '\\mathrm{refl}').
+geo_name(latex, sym, '\\mathrm{sym}').
+geo_name(latex, eucl, '\\mathrm{eucl}').
+geo_name(fitch, refl, refl).
+geo_name(fitch, sym, sym).
+geo_name(fitch, eucl, eucl).
 geo_name(text, ser_r, 'ser_R').
 geo_name(text, ser_l, 'ser_L').
 geo_name(text, dens, 'dens<').
@@ -1395,12 +1492,87 @@ infc(5, 'QuinaryInfC').
 %   Flag = none | Label         Just = pr | as | j(Rule, Refs)
 %   Refs: line numbers N or ranges I-J
 
-nkt_fitch_lines(Prems, Proof, Lines) :-
+% In the modal language the Fitch proof is shown in Fitch's own style
+% (Symbolic Logic, 1952, sections 11-12), with the worlds kept as labels:
+% the subproof of □I, of ◇E and of ser is a strict subproof, marked □ in
+% the margin, whose flag is its world; the relation to that world is
+% implicit. □E along that relation is Fitch's reiteration into a strict
+% subproof (R□: □A outside, A inside); with trans, □A is reiterated as □A
+% (R4, Fitch's own reiteration, S4); with refl, □A gives A at the same
+% world (□E, Fitch's nec elim) and A gives ◇A (◇I, Fitch's pos int).
+% Option fitch(labelled) keeps the labelled presentation.
+nkt_fitch_lines(Prems, Proof0, Lines) :-
+    (   strict_style -> strict_proof(Proof0, Proof) ; Proof = Proof0 ),
     length(Prems, NP),
     numlist_roles(NP, Roles),
     foldl(fl_premiss, Prems, Roles, s(1, [], []), S1),
     fl_proof(Proof, 1, S1, s(_, Rev, _), _),
     reverse(Rev, Lines).
+
+strict_style :- modal, \+ nb_current(nkt_fitch_style, labelled).
+
+with_fitch_style(Opts, G) :-
+    (   option(fitch(labelled), Opts) -> St = labelled ; St = strict ),
+    setup_call_cleanup(nb_setval(nkt_fitch_style, St), G, nb_delete(nkt_fitch_style)).
+
+% strict_proof(+P0, -P): rewrite the derivation, bottom-up, so that the
+% relational assumptions of refl and trans disappear where they only serve
+% □E (and ◇I for refl). The result is checked by the same checker, with the
+% rules boxT, diaT (refl) and box4 (trans).
+strict_proof(rule(R, C, Ps0, Ms), P) :- !,
+    maplist(strict_proof, Ps0, Ps),
+    strict_node(rule(R, C, Ps, Ms), P).
+strict_proof(lemma(N, C, P0), lemma(N, C, P)) :- !, strict_proof(P0, P).
+strict_proof(P, P).
+
+strict_node(rule(geo(refl, [A]), C, [Sub0], [M]), P) :- !,
+    rw_refl(Sub0, A, M, Sub),
+    (   mark_used(Sub, M) -> P = rule(geo(refl, [A]), C, [Sub], [M]) ; P = Sub ).
+strict_node(rule(trans, C, [P1, P2, Sub0], [M]), P) :- !,
+    rw_trans(Sub0, M, P1, P2, Sub),
+    (   mark_used(Sub, M) -> P = rule(trans, C, [P1, P2, Sub], [M]) ; P = Sub ).
+% Fitch's pos elim (12.3): ◇A and a strict subproof from A to C give ◇C.
+% A ◇E whose subproof ends by ◇I from its own world loses that ◇I.
+strict_node(rule(fE(X), lf(B, f(C)), [Maj, Sub], Ms), P) :-
+    Sub = rule(fI, lf(B, f(C)), [Q, asm(rel(B, X1), M)], []), X1 == X,
+    memberchk(M, Ms), !,
+    P = rule(posE(X), lf(B, f(C)), [Maj, Q], Ms).
+strict_node(P0, P) :- shortcut(P0, P).
+
+% after the rewriting, a node may have below it a derivation of its own
+% conclusion from no more assumptions (in 4: □A reiterated as □A into the
+% strict subproof already gives the □A that □I would give): use it.
+shortcut(P0, P) :-
+    P0 = rule(_, C, Ps, _),
+    open_marks(P0, O0),
+    member(P1, Ps), sub_term(Q, P1), compound(Q), ( Q = rule(_, _, _, _) ; Q = asm(_, _) ),
+    concl(Q, C1), C1 == C,
+    open_marks(Q, OQ), forall(member(M, OQ), memberchk(M, O0)), !,
+    P = Q.
+shortcut(P, P).
+
+mark_used(T, M) :- sub_term(S, T), compound(S), S = asm(_, M0), M0 == M, !.
+
+rw_refl(rule(R, C, Ps0, Ms), A, M, P) :- !,
+    maplist([X, Y]>>rw_refl(X, A, M, Y), Ps0, Ps),
+    (   R == gE, Ps = [Pb, asm(rel(A, A), M1)], M1 == M
+    ->  P = rule(boxT, C, [Pb], [])
+    ;   R == fI, Ps = [Px, asm(rel(A, A), M1)], M1 == M
+    ->  P = rule(diaT, C, [Px], [])
+    ;   P = rule(R, C, Ps, Ms)
+    ).
+rw_refl(lemma(N, C, P0), A, M, lemma(N, C, P)) :- !, rw_refl(P0, A, M, P).
+rw_refl(P, _, _, P).
+
+rw_trans(rule(R, C, Ps0, Ms), M, P1, P2, P) :- !,
+    maplist([X, Y]>>rw_trans(X, M, P1, P2, Y), Ps0, Ps),
+    (   memberchk(R, [gE, box4]), Ps = [Pb, asm(rel(_, _), M1)], M1 == M
+    ->  concl(Pb, lf(_, G)), concl(P1, rel(_, B)),
+        P = rule(R, C, [rule(box4, lf(B, G), [Pb, P1], []), P2], [])
+    ;   P = rule(R, C, Ps, Ms)
+    ).
+rw_trans(lemma(N, C, P0), M, P1, P2, lemma(N, C, P)) :- !, rw_trans(P0, M, P1, P2, P).
+rw_trans(P, _, _, _, P).
 
 numlist_roles(0, []) :- !.
 numlist_roles(1, [hyp]) :- !.
@@ -1425,8 +1597,9 @@ fl_proof(prem(C), D, S0, S, L) :- !,             % premiss not listed: show it
 fl_proof(asm(C, _), D, S0, S, L) :- !,
     fl_emit(D, plain, C, none, as, S0, S1, L), fl_add(C, L, S1, S).
 fl_proof(rule(R, C, Ps, Ms), D, S0, S, L) :-
-    fl_rule(R, C, Ps, Ms, D, S0, S1, Refs),
-    fl_emit(D, plain, C, none, j(R, Refs), S1, S2, L),
+    fl_rule(R, C, Ps, Ms, D, S0, S1, Refs0),
+    strict_just(R, Ps, S1, Refs0, R1, Refs),
+    fl_emit(D, plain, C, none, j(R1, Refs), S1, S2, L),
     fl_add(C, L, S2, S).
 
 % rules with a subproof
@@ -1434,6 +1607,8 @@ fl_rule(impI, lf(L, imp(A, _)), [Sub], Ms, D, S0, S, [I-J]) :- !,
     fl_sub([lf(L, A)-none], Ms, [], Sub, D, S0, S, I-J).
 fl_rule(botE, lf(L, A), [Sub], [M], D, S0, S, [I-J]) :- !,
     fl_sub([lf(L, imp(A, bot))-none], [M], [], Sub, D, S0, S, I-J).
+fl_rule(gI(X), lf(L, _), [Sub], Ms, D, S0, S, [I-J]) :- strict_style, !,
+    fl_sub([none-box(X), hidden(rel(L, X))-none], Ms, [X], Sub, D, S0, S, I-J).
 fl_rule(gI(X), lf(L, _), [Sub], Ms, D, S0, S, [I-J]) :- !,
     fl_sub([rel(L, X)-X], Ms, [X], Sub, D, S0, S, I-J).
 fl_rule(hI(X), lf(L, _), [Sub], Ms, D, S0, S, [I-J]) :- !,
@@ -1442,10 +1617,15 @@ fl_rule(pE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
     fl_proof(Maj, D, S0, S1, K),
     concl(Maj, lf(B, p(A))),
     fl_sub([lf(X, A)-X, rel(X, B)-none], Ms, [X], Sub, D, S1, S, I-J).
+fl_rule(posE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
+    fl_rule(fE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]).
 fl_rule(fE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
     fl_proof(Maj, D, S0, S1, K),
     concl(Maj, lf(B, f(A))),
-    fl_sub([lf(X, A)-X, rel(B, X)-none], Ms, [X], Sub, D, S1, S, I-J).
+    (   strict_style -> Hs = [lf(X, A)-box(X), hidden(rel(B, X))-none]
+    ;   Hs = [lf(X, A)-X, rel(B, X)-none]
+    ),
+    fl_sub(Hs, Ms, [X], Sub, D, S1, S, I-J).
 fl_rule(trans, _, [R1, R2, Sub], Ms, D, S0, S, [K1, K2, I-J]) :- !,
     fl_proof(R1, D, S0, S1, K1),
     fl_proof(R2, D, S1, S2, K2),
@@ -1461,7 +1641,7 @@ fl_rule(geo(Name, Inst), _, Ps, Ms, D, S0, S, Refs) :- !,
     geo(Name, Inst, Fresh, Prems, Branches),
     length(Prems, NP), length(PPs, NP), append(PPs, BPs, Ps),
     fl_prems(PPs, D, S0, S1, Ks),
-    foldl([Br, Sub, Sa-Ra, Sb-Rb]>>( geo_hyps(Br, Fresh, Hs),
+    foldl([Br, Sub, Sa-Ra, Sb-Rb]>>( geo_hyps(Br, Fresh, Hs0), strict_hyps(Hs0, Hs),
                                      fl_sub(Hs, Ms, Fresh, Sub, D, Sa, Sb, IJ),
                                      append(Ra, [IJ], Rb) ),
           Branches, BPs, S1-[], S-Rs),
@@ -1469,6 +1649,20 @@ fl_rule(geo(Name, Inst), _, Ps, Ms, D, S0, S, Refs) :- !,
 % rules without discharge
 fl_rule(_, _, Ps, _, D, S0, S, Refs) :-
     fl_prems(Ps, D, S0, S, Refs).
+
+% a relational branch to a fresh world (ser) is a strict subproof too
+strict_hyps([rel(A, X)-X], [none-box(X), hidden(rel(A, X))-none]) :- strict_style, X \== none, !.
+strict_hyps(Hs, Hs).
+
+% □E, ◇I and R4 along the implicit relation of a strict subproof: the
+% relation is not cited, and □E is the reiteration R□
+strict_just(R, Ps, s(_, _, Ctx), Refs0, R1, Refs) :-
+    strict_style,
+    memberchk(R, [gE, fI, box4]),
+    Ps = [_, PR], concl(PR, Rel), memberchk(av(strict(Rel), _), Ctx), !,
+    Refs0 = [K|_], Refs = [K],
+    (   R == gE -> R1 = reitK ; R1 = R ).
+strict_just(R, _, _, Refs, R, Refs).
 
 fl_prems([], _, S, S, []).
 fl_prems([P|Ps], D, S0, S, [L|Ls]) :-
@@ -1484,7 +1678,8 @@ fl_sub(Hs, Ms, Eig, Sub, D, S0, S, I-J) :-
     fl_prems(Cs, D, S0, S1, _),
     S1 = s(_, _, Ctx1),
     D1 is D + 1,
-    length(Hs, NH), numlist_roles(NH, Roles),
+    exclude([hidden(_)-_]>>true, Hs, Shown),
+    length(Shown, NH), numlist_roles(NH, Roles),
     fl_hyps(Hs, Roles, D1, S1, S2, Ns),
     Ns = [I|_],
     fl_proof(Sub, D1, S2, S3, K),
@@ -1501,6 +1696,10 @@ geo_hyps(Atoms, Fresh, Hs) :-
           Atoms, []-[], Hs-_).
 
 fl_hyps([], [], _, S, S, []).
+fl_hyps([hidden(H)-_|Hs], Rs, D, S0, S, Ns) :- !,     % implicit: cited by the line above
+    S0 = s(N0, _, _), N is N0 - 1,
+    fl_add(H, N, S0, S1), fl_add(strict(H), N, S1, S2),
+    fl_hyps(Hs, Rs, D, S2, S, Ns).
 fl_hyps([H-F|Hs], [R|Rs], D, S0, S, [N|Ns]) :-
     fl_emit(D, R, H, F, as, S0, S1, N),
     fl_add(H, N, S1, S2),
@@ -1523,6 +1722,7 @@ hoist_cands(_, _, _, []).
 
 eig_label(pE(X), X).
 eig_label(fE(X), X).
+eig_label(posE(X), X).
 eig_label(gI(X), X).
 eig_label(hI(X), X).
 
@@ -1546,6 +1746,17 @@ fitch_rule(latex, andI_TL, '$ \\land I_{TL} $').
 fitch_rule(latex, andE1, '$ \\land E $').
 fitch_rule(latex, andE2, '$ \\land E $').
 fitch_rule(latex, reit, 'R').
+fitch_rule(_, trans, trans) :- modal, !.
+fitch_rule(latex, reitK, 'R$_{\\Box}$').
+fitch_rule(latex, box4, 'R$_4$').
+fitch_rule(latex, boxT, '$\\Box $E').
+fitch_rule(latex, diaT, '$\\Diamond $I').
+fitch_rule(text, reitK, 'R□').
+fitch_rule(text, box4, 'R4').
+fitch_rule(text, boxT, '□E').
+fitch_rule(text, diaT, '◇I').
+fitch_rule(latex, posE(_), '$\\Diamond $E').
+fitch_rule(text, posE(_), '◇E').
 fitch_rule(latex, trans, 'trans$_<$').
 fitch_rule(latex, conn(_, _), 'conn$_<$').
 fitch_rule(latex, geo(N, _), S) :- geo_name(fitch, N, S).
@@ -1562,7 +1773,11 @@ fitch_rule(text, conn(_, _), 'conn<').
 fitch_rule(text, geo(N, _), S) :- geo_name(text, N, S).
 fitch_rule(M, R, N) :-
     tense_rule(R, O, X), !,
-    (   M == latex -> format(atom(N), '$\\mathbf{~w}$~w', [O, X])
+    (   modal
+    ->  (   M == latex -> tense_op(latex, O, OD), format(atom(N), '$~w$~w', [OD, X])
+        ;   tense_op(text, O, OD), atom_concat(OD, X, N)
+        )
+    ;   M == latex -> format(atom(N), '$\\mathbf{~w}$~w', [O, X])
     ;   M == html  -> format(atom(N), '<b>~w</b>~w', [O, X])
     ;   atom_concat(O, X, N)
     ).
@@ -1576,6 +1791,9 @@ tense_rule(gI(_), 'G', 'I').
 tense_rule(hI(_), 'H', 'I').
 tense_rule(gE, 'G', 'E').
 tense_rule(hE, 'H', 'E').
+
+fl_item(_, none, '') :- !.
+fl_item(M, I, S) :- fmt_item(M, I, S).
 
 fitch_just(_, pr, 'PR') :- !.
 fitch_just(_, as, 'AS') :- !.
@@ -1597,9 +1815,15 @@ nkt_fitch_latex_string(Prems, Proof, S) :-
     with_output_to(string(S), nkt_fitch_latex(Prems, Proof)).
 
 fitch_latex_line(fl(_, D, Role, Item, Flag, Just)) :-
-    fitch_prefix(D, Role, Pre),
-    fmt_item(latex, Item, IS),
-    (   Flag == none -> FS = '' ; latex_escape(Flag, FE), format(atom(FS), '\\boxed{~w}\\, ', [FE]) ),
+    fitch_prefix(D, Role, Pre0),
+    (   Flag = box(_), sub_atom(Pre0, B, _, 0, '\\fh ')   % strict subproof: □ in the margin
+    ->  sub_atom(Pre0, 0, B, _, P1), atom_concat(P1, '\\fitchmodalh{\\Box} ', Pre)
+    ;   Pre = Pre0
+    ),
+    fl_item(latex, Item, IS),
+    (   Flag == none -> FS = ''
+    ;   Flag = box(X) -> latex_escape(X, FE), format(atom(FS), '\\boxed{~w}\\, ', [FE])
+    ;   latex_escape(Flag, FE), format(atom(FS), '\\boxed{~w}\\, ', [FE]) ),
     fitch_just(latex, Just, JS),
     format('~w~w~w & ~w\\\\~n', [Pre, FS, IS, JS]).
 
@@ -1618,7 +1842,7 @@ role_cmd(hyp_last, '\\fj ').
 
 nkt_fitch_html_string(Prems, Proof, S) :-
     nkt_fitch_lines(Prems, Proof, Lines),
-    foldl([fl(_, D, _, I, Fg, _), W0, W1]>>( fmt_item(text, I, T), atom_length(T, TL),
+    foldl([fl(_, D, _, I, Fg, _), W0, W1]>>( fl_item(text, I, T), atom_length(T, TL),
                                               ( Fg == none -> FW = 0 ; FW = 2 ),
                                               W1 is max(W0, D + 0.62 * TL + FW) ), Lines, 0, Wmax),
     Col is ceiling(Wmax + 6),
@@ -1634,10 +1858,14 @@ fitch_html_line(fl(N, D, Role, Item, Flag, Just)) :-
     ;   Role == plain -> Cls = 'ff'
     ;   Cls = 'ff fh0'
     ),
-    fmt_item(latex, Item, IS),
-    (   Flag == none -> FS = '' ; format(atom(FS), '<span class="fw">$~w$</span> ', [Flag]) ),
+    fl_item(latex, Item, IS),
+    (   Flag == none -> FS = ''
+    ;   Flag = box(X) -> format(atom(FS), '<span class="fw">$~w$</span> ', [X])
+    ;   format(atom(FS), '<span class="fw">$~w$</span> ', [Flag]) ),
     fitch_just(html, Just, JS),
-    (   Role == plain -> Open = '' ; Open = '<span class="fb"></span>' ),
+    (   Role == plain -> Open = ''
+    ;   Flag = box(_) -> Open = '<span class="fmod">□</span><span class="fb"></span>'
+    ;   Open = '<span class="fb"></span>' ),
     format('<div class="fl"><span class="fn">~w</span>~w~w<span class="~w">~w$~w$</span><span class="fj">~w</span></div>~n',
            [N, Bars, Open, Cls, FS, IS, JS]).
 
@@ -1648,9 +1876,13 @@ nkt_fitch_text(Prems, Proof) :-
     forall(member(L, Lines), fitch_text_line(L)).
 
 fitch_text_line(fl(N, D, Role, Item, Flag, Just)) :-
-    length(B, D), maplist(=('│ '), B), atomic_list_concat(B, Bars),
-    fmt_item(text, Item, IS),
-    (   Flag == none -> FS = '' ; format(atom(FS), '[~w] ', [Flag]) ),
+    D0 is D - 1, length(B0, D0), maplist(=('│ '), B0), atomic_list_concat(B0, Bars0),
+    (   Flag = box(_)                       % □ in the margin of a strict subproof
+    ->  ( sub_atom(Bars0, 0, _, 1, BarsM) -> true ; BarsM = '' ), atomic_list_concat([BarsM, '□│ '], Bars)
+    ;   atom_concat(Bars0, '│ ', Bars)
+    ),
+    fl_item(text, Item, IS),
+    (   Flag == none -> FS = '' ; Flag = box(X) -> format(atom(FS), '[~w] ', [X]) ; format(atom(FS), '[~w] ', [Flag]) ),
     fitch_just(text, Just, JS),
     format(atom(Body), '~w~w~w', [Bars, FS, IS]),
     pad_right(Body, 40, BodyP),
@@ -1827,6 +2059,16 @@ tr_closed(Frame, _, Rel, j(irreflexivity, [r(A, A)])) :-
 tr_det(Frame, _, Rel, r(A, C), j(trans, [r(A, B), r(B, C)])) :-
     fhas(Frame, trans),
     member(A-B, Rel), member(B-C, Rel), \+ memberchk(A-C, Rel), !.
+tr_det(Frame, Sig, Rel, r(X, X), j(refl, [])) :-
+    fhas(Frame, refl),
+    (   member(S, Sig), arg(1, S, X) ; member(X-_, Rel) ; member(_-X, Rel) ),
+    \+ memberchk(X-X, Rel), !.
+tr_det(Frame, _, Rel, r(B, A), j(sym, [r(A, B)])) :-
+    fhas(Frame, sym),
+    member(A-B, Rel), \+ memberchk(B-A, Rel), !.
+tr_det(Frame, _, Rel, r(B, C), j(eucl, [r(A, B), r(A, C)])) :-
+    fhas(Frame, eucl),
+    member(A-B, Rel), member(A-C, Rel), \+ memberchk(B-C, Rel), !.
 tr_det(_, Sig, Rel, I, J) :-
     member(S, Sig), tr_det1(S, Rel, I, J),
     \+ ( I = r(_, _) ), \+ memberchk(I, Sig), !.
@@ -1928,17 +2170,19 @@ tail_split([T|Ts], P1, P, M, First, Out) :-
 
 item_text(tt(L, F), S) :- tmode(M), fmt_item(M, lf(L, F), S).
 item_text(ff(L, F), S) :- tmode(M), fmt_item(M, lf(L, imp(F, bot)), S).
-item_text(r(A, B), S) :- format(atom(S), '~w < ~w', [A, B]).
+item_text(r(A, B), S) :- tmode(M), fmt_item(M, rel(A, B), S).
 item_text(eq(Y, X), S) :- format(atom(S), '~w = ~w', [Y, X]).
 
 just_text(j(premiss, []), _, premiss) :- !.
 just_text(j(conclusion, []), _, 'denied conclusion') :- !.
 just_text(J, M, T) :- just_refs(J, M, T).
 
-just_refs(j(R, Is, Note), M, T) :- !,
+just_refs(j(R, Is, Note0), M, T) :- !,
+    modal_note(Note0, Note),
     just_refs(j(R, Is), M, T0), format(atom(T), '~w (~w)', [T0, Note]).
-just_refs(j(R0, Is), M, T) :-
-    tmode(Md), ( Md == ascii -> asciify(R0, R) ; R = R0 ),
+just_refs(j(R00, Is), M, T) :-
+    tmode(Md), modal_tree_rule(Md, R00, R0),
+    ( Md == ascii -> asciify(R0, R) ; R = R0 ),
     findall(N, ( member(I, Is), map_lookup(I, M, N) ), Ns),
     (   Ns == [] -> T = R
     ;   atomic_list_concat(Ns, ', ', NS), format(atom(T), '~w ~w', [R, NS])
@@ -2021,7 +2265,8 @@ tl_item(eq(Y, X), S) :- format(atom(S), '~w = ~w', [Y, X]).
 
 tl_just(j(premiss, []), _, '\\mbox{premiss}') :- !.
 tl_just(j(conclusion, []), _, '\\mbox{denied conclusion}') :- !.
-tl_just(j(R, Is, Note), M, S) :- !,
+tl_just(j(R, Is, Note0), M, S) :- !,
+    modal_note(Note0, Note),
     tl_just(j(R, Is), M, S0), format(atom(S), '~w\\ \\mbox{(~w)}', [S0, Note]).
 tl_just(j(R, Is), M, S) :-
     tl_rule(R, RS),
@@ -2030,6 +2275,10 @@ tl_just(j(R, Is), M, S) :-
     ;   atomic_list_concat(Ns, ',', NS), format(atom(S), '~w\\ ~w', [RS, NS])
     ).
 
+tl_rule(R, S) :- modal, modal_tree_rule(latex, R, S), S \== R, !.
+tl_rule(refl, '\\mathrm{refl}') :- !.
+tl_rule(sym, '\\mathrm{sym}') :- !.
+tl_rule(eucl, '\\mathrm{eucl}') :- !.
 tl_rule(trans, '\\mathrm{trans}') :- !.
 tl_rule(conn, '\\mathrm{conn}') :- !.
 tl_rule(irreflexivity, '\\mbox{irreflexivity}') :- !.
@@ -2043,6 +2292,27 @@ tl_rule(R, S) :-
                        ; C == '¬' -> atom_concat(A0, '{\\neg}', A1)
                        ; memberchk(C, ['P', 'F', 'G', 'H']) -> format(atom(A1), '~w\\mathbf{~w}', [A0, C])
                        ; atom_concat(A0, C, A1) ), Cs, '', S).
+
+% the rules of the tree in the modal language: (◇), (¬□), (□), (¬◇), (ser)
+modal_tree_rule(M, R, S) :-
+    modal, modal_tree_name(R, Neg, O), !,
+    (   M == latex
+    ->  tense_op(latex, O, OD), ( Neg == true -> atom_concat('{\\neg}', OD, S) ; S = OD )
+    ;   tense_op(M, O, OD), ( Neg == true -> atom_concat('¬', OD, S) ; S = OD )
+    ).
+modal_tree_rule(M, 'ser_R', S) :- modal, !, ( M == latex -> S = '\\mathrm{ser}' ; S = ser ).
+modal_tree_rule(_, R, R).
+
+modal_tree_name('F', false, 'F').
+modal_tree_name('G', false, 'G').
+modal_tree_name('¬F', true, 'F').
+modal_tree_name('¬G', true, 'G').
+
+modal_note(N0, N) :-
+    (   modal, atom(N0), sub_atom(N0, B, _, A, point)
+    ->  sub_atom(N0, 0, B, _, Pre), sub_atom(N0, _, A, 0, Post),
+        atomic_list_concat([Pre, world, Post], N)
+    ;   N = N0 ).
 
 % =========================================================================
 % 9. TOP LEVEL
@@ -2115,7 +2385,7 @@ print_latex_output(Prems, P, Opts) :-
     nkt_latex(P), nl,
     (   option(fitch(false), Opts) -> true
     ;   format('--- Natural Deduction (flag style) ---~n~n'),
-        nkt_fitch_latex(Prems, P), nl
+        with_fitch_style(Opts, nkt_fitch_latex(Prems, P)), nl
     ),
     format('Q.E.D.~n').
 
@@ -2125,12 +2395,12 @@ print_text_output(Prems, P, Opts) :-
     print_lemmas(P, Opts),
     nkt_text(P), nl,
     (   option(fitch(false), Opts) -> true
-    ;   format('    Fitch style:~n~n'), nkt_fitch_text(Prems, P), nl
+    ;   format('    Fitch style:~n~n'), with_fitch_style(Opts, nkt_fitch_text(Prems, P)), nl
     ),
     (   option(latex(false), Opts) -> true
     ;   nkt_latex(P), nl,
         (   option(fitch(false), Opts) -> true
-        ;   nkt_fitch_latex(Prems, P), nl
+        ;   with_fitch_style(Opts, nkt_fitch_latex(Prems, P)), nl
         )
     ).
 
@@ -2141,9 +2411,11 @@ normalize_opts(O00, O, Cs) :-
     foldl([X, A0, A]>>( system_name(X, Ys) -> append(A0, Ys, A) ; append(A0, [X], A) ), O0a, [], O0),
     check_opts(O0),
     (   memberchk(system(kl), O0) -> union(O0, [trans, conn], O1) ; O1 = O0 ),
-    (   memberchk(ser, O1) -> union(O1, [ser_r, ser_l], O2) ; O2 = O1 ),
+    (   memberchk(ser, O1)
+    ->  ( modal -> union(O1, [ser_r], O2) ; union(O1, [ser_r, ser_l], O2) )
+    ;   O2 = O1 ),
     (   memberchk(conn, O2) -> union(O2, [trans], O) ; O = O2 ),
-    findall(C, ( member(C, [trans, conn, ser_r, ser_l, dens]), memberchk(C, O) ), Cs0),
+    findall(C, ( member(C, [trans, conn, ser_r, ser_l, dens, refl, sym, eucl]), memberchk(C, O) ), Cs0),
     frame_conds(Cs0, Cs).
 
 % Names of systems, usable as options: nkt(S, kl), nkt(S, [linq, tl]).
@@ -2152,12 +2424,25 @@ normalize_opts(O00, O, Cs) :-
 % Volpe's linear tense logic (Lin in Venema's chapter "Temporal Logic");
 % Lin.Q (Venema) adds no first and no last point and density: the logic of
 % the rationals.
+% Modal systems (nkm/2): K, D, T, B, K4, S4, S5, K5, KD45, KB, with the
+% frame conditions that define them (ser for D: every world sees a world).
+system_name(k, []) :- modal.
+system_name(d, [ser_r]) :- modal.
+system_name(t, [refl]) :- modal.
+system_name(b, [refl, sym]) :- modal.
+system_name(k4, [trans]) :- modal.
+system_name(s4, [refl, trans]) :- modal.
+system_name(s5, [refl, sym, trans]) :- modal.
+system_name(k5, [eucl]) :- modal.
+system_name(kd45, [ser_r, trans, eucl]) :- modal.
+system_name(kb, [sym]) :- modal.
 system_name(kt, []).
 system_name(k4t, [trans]).
 system_name(kl, [system(kl)]).
 system_name(linq, [system(kl), ser, dens]).
 system_name(system(N), Os) :- N \== kl, system_name(N, Os).
 
+standard_name(Cs, N) :- modal, !, modal_name(Cs, N).
 standard_name([], 'Kt').
 standard_name([trans], 'K4t').
 standard_name([conn, trans], 'Kl').
@@ -2172,10 +2457,48 @@ check_opts(Os) :-
     ).
 
 known_opt(O) :- atom(O), memberchk(O, [trans, conn, ser, ser_r, ser_l, dens, tl]), !.
+known_opt(O) :- modal, atom(O), memberchk(O, [refl, sym, eucl]), !.
 known_opt(system(kl)) :- !.
 known_opt(O) :- compound(O), functor(O, F, 1),
     memberchk(F, [lemma, max_depth, max_worlds, inferences, geo_max, latex, output,
                   tree, fitch, trans_place]).
+
+% nkm/1,2,3: the modal language. □A is G A and ◇A is F A of the temporal
+% core; a formula without a label is at the world w, and a formula alone
+% is a theorem to prove: nkm("□(p → q) → (□p → □q)"), nkm("□p ⊢ ◇p", d).
+nkm(S) :- nkm(S, k).
+nkm(S, Opts) :- nkm(S, Opts, _), !.
+nkm(S, Opts, R) :- with_lang(modal, nkt(S, Opts, R)).
+
+nkm_page :-
+    URL = 'https://g4-mic.vidal-rosset.net/wasm/composer/modal.html',
+    format('Query builder: ~w~n', [URL]),
+    atom_string(URL, S),
+    G =.. [:=, _, open(S, "_blank")],
+    catch(( call(G) -> true ; true ), _, true).
+
+nkm_help :-
+    nkt_version(V),
+    format('~nnkm (nkt ~w) -- countermodels and proofs in labeled natural deduction~n', [V]),
+    format('for modal logics (Simpson 1994, Viganò 2000), on the core of nkt~n~n'),
+    format('Usage:  nkm("formula", System).     nkm("premisses |- conclusion", System).~n'),
+    format('        nkm("[](p => q) => ([]p => []q)").       nkm("[]p => p", t).~n'),
+    format('        nkm("w : []p, w R v |- v : p", k).~n~n'),
+    format('Syntax: [] or □ (necessarily), <> or ◇ (possibly), ~~ & | => # |-,~n'),
+    format('        w : A (A at the world w; w by default), w R v (v is accessible from w)~n~n'),
+    format('System  conditions on R~n'),
+    format('k       none (default)                  t       reflexive~n'),
+    format('d       serial                          b       reflexive, symmetric~n'),
+    format('k4      transitive                      s4      reflexive, transitive~n'),
+    format('k5      euclidean                       s5      reflexive, symmetric, transitive~n'),
+    format('kb      symmetric                       kd45    serial, transitive, euclidean~n~n'),
+    format('Conditions that can be combined: refl, sym, trans, eucl, ser~n'),
+    format('Other: output(text), tree(false), fitch(false), fitch(labelled), max_depth(N),~n'),
+    format('       max_worlds(N)~n~n'),
+    format('Fitch style (Fitch 1952, with worlds): □ in the margin marks a strict subproof,~n'),
+    format('whose flag is its world. R□: □A outside, A inside; R4: □A reiterated as □A~n'),
+    format('(trans); □E: □A gives A at the same world (refl). fitch(labelled): R as lines.~n~n'),
+    format('Query builder (check boxes): nkm_page.~n').
 
 nkt_help_short(S) :-
     format(S, 'Systems:    kt (default), k4t, kl, linq~n', []),
@@ -2199,7 +2522,8 @@ nkt_help :-
     format('Conditions that can be added to any system:~n'),
     format('ser_r    no last point   (rule ser_R)    ser   both ser_r and ser_l~n'),
     format('ser_l    no first point  (rule ser_L)    dens  dense (rule dens<)~n~n'),
-    nkt_help_short(user_output).
+    nkt_help_short(user_output),
+    format('Modal logic: nkm("[]p => p", t).  See nkm_help.~n').
 
 % nkt_page: the query builder (a page with check boxes that writes the
 % query and opens SWI-Tinker with it). In SWI-Tinker (WebAssembly) the page
@@ -2214,7 +2538,41 @@ nkt_page :-
     G =.. [:=, _, open(S, "_blank")],
     catch(( call(G) -> true ; true ), _, true).
 
+% the modal systems, from their frame conditions
+modal_name([], 'K').
+modal_name([ser_r], 'D').
+modal_name([refl], 'T').
+modal_name([refl, sym], 'B').
+modal_name([trans], 'K4').
+modal_name([refl, trans], 'S4').
+modal_name([refl, sym, trans], 'S5').
+modal_name([eucl], 'K5').
+modal_name([eucl, ser_r, trans], 'KD45').
+modal_name([sym], 'KB').
+
+modal_cond_word(refl, reflexive).
+modal_cond_word(sym, symmetric).
+modal_cond_word(trans, transitive).
+modal_cond_word(eucl, euclidean).
+modal_cond_word(ser_r, serial).
+
+modal_words(Cs, W) :-
+    findall(X, ( member(C, Cs), modal_cond_word(C, X) ), Xs),
+    (   Xs == [] -> W = '' ; atomic_list_concat(Xs, ', ', W0), atom_concat(W0, ' ', W) ).
+
+geo_or_trans_name(trans, ' + trans').
+geo_or_trans_name(ser_r, ' + ser').
+geo_or_trans_name(refl, ' + refl').
+geo_or_trans_name(sym, ' + sym').
+geo_or_trans_name(eucl, ' + eucl').
+
 % names and descriptions, built from the conditions
+frame_name(Spec, Name) :- modal, !,
+    frame_conds(Spec, Cs),
+    findall(X, ( member(C, Cs), geo_or_trans_name(C, X) ), Xs),
+    atomic_list_concat(['N(K)'|Xs], Name0),
+    (   modal_name(Cs, MN), Cs \== [] -> format(atom(Name), '~w (~w)', [Name0, MN]) ; Name = Name0 ).
+
 frame_name(Spec, Name) :-
     frame_conds(Spec, Cs),
     (   memberchk(conn, Cs) -> B = 'N(Kl)'
@@ -2235,6 +2593,8 @@ frame_extras(Cs, Ex) :-
                  memberchk(C, Cs) ), Xs),
     (   Xs == [] -> Ex = '' ; atomic_list_concat(Xs, ', ', X0), format(atom(Ex), ' (~w)', [X0]) ).
 
+frame_desc(Spec, _, D) :- modal, !,
+    frame_conds(Spec, Cs), modal_words(Cs, W), atom_concat(W, frame, D).
 frame_desc(Spec, model(_, R, _, _), D) :-
     frame_conds(Spec, Cs), frame_extras(Cs, Ex),
     (   memberchk(conn, Cs)
@@ -2247,6 +2607,8 @@ frame_desc(Spec, model(_, R, _, _), D) :-
     ),
     atom_concat(B, Ex, D).
 
+frame_class(Spec, D) :- modal, !,
+    frame_conds(Spec, Cs), modal_words(Cs, W), atomic_list_concat(['every ', W, frame], D).
 frame_class(Spec, D) :-
     frame_conds(Spec, Cs), frame_extras(Cs, Ex),
     (   memberchk(conn, Cs) -> B = 'every strict linear order'
@@ -2277,9 +2639,10 @@ print_model(model(Ws, R, V, Lam), Out) :-
     ( Out == text -> Arrow = '↦' ; Arrow = '->' ),
     atomic_list_concat(Ws, ', ', WS),
     format('      W = {~w}~n', [WS]),
-    findall(S, (member(A-B, R), format(atom(S), '~w < ~w', [A, B])), Rs),
+    rel_sym(text, RSym),
+    findall(S, (member(A-B, R), format(atom(S), '~w ~w ~w', [A, RSym, B])), Rs),
     atomic_list_concat(Rs, ', ', RS),
-    format('      < = {~w}~n', [RS]),
+    format('      ~w = {~w}~n', [RSym, RS]),
     forall(member(Q-Qs, V),
            ( atomic_list_concat(Qs, ', ', QS), format('      V(~w) = {~w}~n', [Q, QS]) )),
     findall(S, (member(L-W, Lam), L \== W, format(atom(S), '~w ~w ~w', [L, Arrow, W])), Ids),
@@ -2318,7 +2681,7 @@ html_escape(S0, S) :-
     atomic_list_concat(P2, '<', S2), atomic_list_concat(P2, '&lt;', S3),
     atomic_list_concat(P3, '>', S3), atomic_list_concat(P3, '&gt;', S).
 
-html_css('body{font-family:Georgia,"Times New Roman",serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.5;color:#1d1d1b;background:#fff}h1{font-size:1.6em;margin-bottom:.2em}h2{margin-top:2.2em;font-size:1.2em}a{color:#7a2b14}.seq{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.92em}.sys{color:#666}.note{font-style:italic;color:#444}a.tinker{font-style:normal;white-space:nowrap;margin-left:.4em}a.tinker::before{content:"▸ "}.proof{padding:.5em 0;max-width:100%}.proof mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;padding:.3em 0;margin:0!important}.proof mjx-container[display="true"]>mjx-math{margin:0 auto}.verdict{font-weight:bold}summary{cursor:pointer;color:#7a2b14;margin:.6em 0}.fitch{font-size:.95em;margin:.6em 0 1em;overflow-x:auto}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.88em}footer{margin-top:3em;border-top:1px solid #ddd;padding-top:.8em;font-size:.9em;color:#555}ul.toc li{margin:.3em 0}.tree{overflow-x:auto;margin:.6em 0}.tree img{display:block;margin:0 auto;max-width:none}').
+html_css('body{font-family:Georgia,"Times New Roman",serif;max-width:960px;margin:2em auto;padding:0 16px;line-height:1.5;color:#1d1d1b;background:#fff}h1{font-size:1.6em;margin-bottom:.2em}h2{margin-top:2.2em;font-size:1.2em}a{color:#7a2b14}.seq{font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.92em}.sys{color:#666}.note{font-style:italic;color:#444}a.tinker{font-style:normal;white-space:nowrap;margin-left:.4em}a.tinker::before{content:"▸ "}.proof{padding:.5em 0;max-width:100%}.proof mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;padding:.3em 0;margin:0!important}.proof mjx-container[display="true"]>mjx-math{margin:0 auto}.verdict{font-weight:bold}summary{cursor:pointer;color:#7a2b14;margin:.6em 0}.fitch{font-size:.95em;margin:.6em 0 1em;overflow-x:auto}.fl{display:flex;align-items:stretch;min-height:2.1em;position:relative}.fn{width:2.2em;text-align:right;padding-right:1em;align-self:center}.fb{display:inline-block;width:1em;border-left:1px solid #222}.ff{align-self:center;padding:.15em .8em .15em 0}.fhyp{border-bottom:1px solid #222;margin-left:-1em;padding-left:1em}.fw{border:1px solid #222;padding:0 .2em;font-size:.85em}.fmod{position:absolute;margin-left:-1.1em;align-self:center}.fj{position:absolute;left:var(--jcol);top:50%;transform:translateY(-50%);color:#333;white-space:nowrap}pre{background:#f6f6f2;padding:.6em;overflow-x:auto;line-height:1.3;font-family:"DejaVu Sans Mono",Menlo,Consolas,monospace;font-size:.88em}footer{margin-top:3em;border-top:1px solid #ddd;padding-top:.8em;font-size:.9em;color:#555}ul.toc li{margin:.3em 0}.tree{overflow-x:auto;margin:.6em 0}.tree img{display:block;margin:0 auto;max-width:none}').
 
 html_head(S, Title) :-
     format(S, '<!doctype html>~n<html lang="en"><head><meta charset="utf-8">~n', []),
