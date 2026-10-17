@@ -4,7 +4,7 @@
 #   make site     static pages for the blog in site/out/
 
 SWIPL ?= swipl
-TESTS  = tests/test_cases.pl tests/test_logic.pl tests/test_linear.pl tests/test_fitch.pl \
+TESTS  = tests/test_cases.pl tests/test_volpe.pl tests/test_logic.pl tests/test_linear.pl tests/test_fitch.pl \
          tests/test_checker.pl tests/test_golden.pl \
          tests/test_extensions.pl
 

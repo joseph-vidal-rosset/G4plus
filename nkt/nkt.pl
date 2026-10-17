@@ -103,7 +103,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.13.2').
+nkt_version('0.13.5').
 
 % =========================================================================
 % 1. FORMULAS
@@ -741,6 +741,7 @@ prove1(gbot, C, D, P) :- !,
         prove_all(Y, As, C, D, PAs),
         build_impE(PH, Y, F, As, PAs, P)
     ;   has_opt(C, tl), tl_clash(C, P)
+    ;   forward_impE(C, D, P)
     ;   has_opt(C, trans), trans_step(gbot, C, D, P)
     ;   geo_step(gbot, C, D, P)
     ;   has_opt(C, conn), conn_rule(gbot, C, D, P)
@@ -778,6 +779,23 @@ prove1(lf(L, F), C, D, P) :-
     ).
 prove1(lf(L, F), C, D, P) :-
     has_opt(C, conn), conn_rule(lf(L, F), C, D, P).
+
+% →E forwards, towards ⊥: from a hypothesis y : A1 → ... → An → B whose
+% head B is neither ⊥ nor an implication and is not yet a hypothesis,
+% prove the Ai, add y : B (proved by →E) and go on towards ⊥. This is
+% what a hypothesis ¬A → B (A ∨ B) needs when B is P C or F C: B is then
+% eliminated by PE or FE. Without this step, ⊥ was sought only from the
+% hypotheses ending in ⊥.
+forward_impE(C, D, P) :-
+    C = c(H, R, U, Hi, O),
+    member(h(Y, F, PH), H), \+ is_and(F, _, _),
+    chain(F, As, B), As \== [],
+    B \== bot, B \= imp(_, _),
+    \+ memberchk(h(Y, B, _), H),
+    prove_all(Y, As, C, D, PAs),
+    build_impE(PH, Y, F, As, PAs, PB),
+    add_hyp(Y, B, PB, H, H1),
+    prove(gbot, c(H1, R, U, Hi, O), D, P).
 
 % trans< as a general step: from a < b and b < c, assume a < c and go on
 % Only when the new relation a < c yields a new consequence by GE or HE:
@@ -961,9 +979,11 @@ wrap_trans([tw(R1, R2, N)|Ws], In, rule(trans, C, [R1, R2, P1], [N])) :-
 % and (iii) in the case S = T, where every hypothesis at S is also assumed
 % at T and every hypothesis at T also at S. Each transported formula is one
 % application of conn<, whose branches (i) and (ii) reuse the proofs found
-% once (weakening). In case (iii), a goal T : A may also be proved at S and
-% transported by a last conn< (premiss S : A): this is how the relations of
-% S are put to use for T.
+% once (weakening). In case (iii), a goal T : A is first proved at S and
+% transported by a last conn< (premiss S : A, branch [T : A]): this is
+% Volpe's own way (CONN_R, proof of theorem 4.7), and how the relations of
+% S are put to use for T. Only if that fails are the hypotheses
+% themselves transported.
 conn_rule(G0, C, D, P) :-
     C = c(H, R, U, Hi, O),
     ctx_labels(G0, C, Ls),
@@ -986,11 +1006,11 @@ conn_rule(G0, C, D, P) :-
     foldl([t(Fr, To, F, PF), Ms0-Ci0, [m(Fr, To, F, PF, N)|Ms0]-Ci]>>
               ( new_mark(N), assume(lf(To, F), N, Ci0, Ci) ),
           Moves, []-C0, MsRev-Ceq),
-    (   prove(G, Ceq, D, Peq)
-    ;   G = lf(GL, GF), GF \== bot, ( GL == T -> Oth = S ; GL == S -> Oth = T ),
+    (   G = lf(GL, GF), GF \== bot, ( GL == T -> Oth = S ; GL == S -> Oth = T ),
         prove(lf(Oth, GF), Ceq, D, PO),
         new_mark(Ng),
         conn_layer(m(Oth, GL, GF, PO, Ng), S, T, G, asm(lf(GL, GF), Ng), PST-M2, PTS-M3, Peq)
+    ;   prove(G, Ceq, D, Peq)
     ),
     foldl([Mv, In, Out]>>conn_layer(Mv, S, T, G, In, PST-M2, PTS-M3, Out), MsRev, Peq, P).
 

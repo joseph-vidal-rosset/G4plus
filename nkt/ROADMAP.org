@@ -3,7 +3,7 @@
 
 This file records the decisions taken and the work that remains, so that
 work can resume after an interruption without reconstructing the context.
-Last updated: 2026-10-16 (nkt 0.13.2, branch =nkt=).
+Last updated: 2026-10-16 (nkt 0.13.5, branch =nkt=).
 
 * State (0.12.1)
 
@@ -73,8 +73,27 @@ Last updated: 2026-10-16 (nkt 0.13.2, branch =nkt=).
 2. *Placement rule*: what depends on the version of the prover lives with
    the prover (repository, then =demos/tinker/nkt/= on the mirror and on
    the server); commentary lives on the blog and links to it.
-3. *Blog*: merge =nkt-references.bib= into blog.bib; check the TIME 2008
-   reference and the pages of Segerberg 1970 and Venema 2001.
+3. *Blog*: references merged into blog.bib on 2026-10-16 (11 references
+   rendered). With Joseph's org-ref: cite as =[[cite:&key]]=, never in a
+   table; plain UTF-8 accents (no =\`o=); one-line fields. Segerberg 1970
+   checked on the original (Theoria 36, pp. 301-322). Venema 2001 checked
+   against the Crossref record of its DOI 10.1002/9781405164801.ch10
+   (pp. 203-223).
+3b. *Done 2026-10-16*: the derivations of Volpe's chapter 4 are tests
+   (=tests/test_volpe.pl=, 18 tests); all found with Volpe's rules in
+   Volpe's order (CONN_R after the change of conn< in 0.13.3). 0.13.3
+   deployed (local mirror and server); blog page published on
+   2026-10-16. Joseph's publish.el now keeps the drafts listed in
+   ~/.rsync-exclude-blog out of index.org, the section pages and
+   sitemap.xml (one list for rsync and for the indexes).
+3c. *Query builders* (2026-10-17): shared core =composer/= at the root of
+   the repository (=composer.css=, =composer.js=, =lz-string.min.js=);
+   G4+ builder =composer/g4.html= (+ =g4.js=, translation to G4+
+   syntax: a sequent P1, P2 ⊢ C becomes (P1 & P2) => C, because
+   =prove([P] > [C])= is wrongly routed to nanoCoP in G4+ 1.4; operators
+   are spaced, since Prolog glues ]:? or =>~ into one atom); the nkt
+   builder uses the core; =nkt/tinker/deploy-composer.sh= installs them
+   and updates the banner. The modal builder will use the same core.
 4. *Modal module* (decided): a separate module beside =nkt=, sharing a
    common core (labeled formulas, =geo_rule= table, frame conditions,
    unsigned trees, model checker):

@@ -217,6 +217,9 @@ when that file exists (=private/= is not under version control), else in
 
 - =tests/test_cases.pl= — reference derivations and countermodels whose
   form must not change
+- =tests/test_volpe.pl= — the derivations of Volpe's thesis, chapter 4
+  (KG, GP, TRANS_R, CONN_R, SER_R, DENS_R and their mirror images): the
+  prover must find each with the same rules, in the same order
 - =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
 - =tests/test_linear.pl= — 57 instances of schemas characteristic of
   linear time (=tests/linear_cases.pl=), proved with conn< and trans<
@@ -250,6 +253,20 @@ when that file exists (=private/= is not under version control), else in
 
 * Changelog
 
+- 0.13.5 (2026-10-17) — the query builder uses the stylesheet and script
+  shared with the other builders of SWI-Tinker (=composer/= at the root
+  of the repository: =composer.css=, =composer.js=, =lz-string.min.js=,
+  and the G4+ builder =g4.html=); a line at the top links the builders;
+  the banner line of SWI-Tinker now links both.
+- 0.13.4 (2026-10-17) — →E forwards towards ⊥: a hypothesis
+  A1 → ... → An → B whose head B is not ⊥ is used to add B (for instance
+  ¬A → PB, that is A ∨ PB, gives PB, then eliminated by PE). Formulas
+  with past disjunctions such as Q → ¬((¬Q ∧ ¬FQ) ∨ P(¬Q ∧ ¬FQ)), whose
+  tree closed but whose derivation was not found, are now derived.
+- 0.13.3 (2026-10-16) — the derivations of Volpe's thesis as tests
+  (=tests/test_volpe.pl=); conn< first tries Volpe's way, transporting
+  the goal formula itself (premiss b : A, branch [d : A]), so that
+  CONN_R is found exactly as in the proof of theorem 4.7.
 - 0.13.2 (2026-10-16) — material tied to a paper under anonymous review
   moved to =private/= (not under version control): pages of =make site=,
   demo; neutral names for the reference tests and golden files; the
