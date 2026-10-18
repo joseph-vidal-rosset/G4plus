@@ -7,8 +7,9 @@
 % from the root, left to right). Two notational differences:
 %   - Volpe's CONN_R applies ∧E to a ternary conjunction; here ∧ is
 %     binary, so each of his ∧E steps is one or two steps;
-%   - Volpe's SER_R derives c : A ∨ ¬A by ⊥E; here A ∨ B is ¬A → B, so
-%     c : ¬A → ¬A is derived by →I.
+%   - Volpe's SER_R derives c : A ∨ ¬A by ⊥E from c : A ∧ ¬A; here, by
+%     ⊥E from c : ¬(A ∨ ¬A), with ∨I1 and ∨I2 (∨ is primitive since 0.16.0,
+%     with Volpe's derived rules ∨I1, ∨I2, ∨E of his figure 4.2).
 % Each axiom is also refuted in the system without the rule it needs.
 
 :- use_module(library(plunit)).
@@ -56,10 +57,10 @@ test(conn_l, [true(R == [impI, hI, gI, conn, andE2, andE1,
                          gE, andE2, hE, andE1, andE1])]) :-
     derivation("⊢ b : HA ∧ A ∧ GA → HGA", kl, R).
 
-% section 4.2.3: SER_R (ser_R, then FI) and DENS_R (⊃I, FE, dens<, FI, FI)
-test(ser_r, [true(R == [ser_r, fI, impI])]) :-
+% section 4.2.3: SER_R (ser_R, FI, then ⊥E for A ∨ ¬A) and DENS_R (⊃I, FE, dens<, FI, FI)
+test(ser_r, [true(R == [ser_r, fI, botE, impE, orI1, botE, impE, orI2])]) :-
     derivation("⊢ b : F(A ∨ ¬A)", [kl, ser_r], R).
-test(ser_l, [true(R == [ser_l, pI, impI])]) :-
+test(ser_l, [true(R == [ser_l, pI, botE, impE, orI1, botE, impE, orI2])]) :-
     derivation("⊢ b : P(A ∨ ¬A)", [kl, ser_l], R).
 test(dens_r, [true(R == [impI, fE, dens, fI, fI])]) :-
     derivation("⊢ b : FA → FFA", [kl, dens], R).

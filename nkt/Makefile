@@ -6,7 +6,7 @@
 SWIPL ?= swipl
 TESTS  = tests/test_cases.pl tests/test_volpe.pl tests/test_modal.pl tests/test_logic.pl tests/test_linear.pl tests/test_fitch.pl \
          tests/test_checker.pl tests/test_golden.pl \
-         tests/test_extensions.pl
+         tests/test_extensions.pl tests/test_g4m.pl
 
 .PHONY: test golden demo site
 

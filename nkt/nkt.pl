@@ -86,6 +86,12 @@
                  nkt_html/2, nkt_html/3
                ]).
 
+% G4m (../g4m/g4m.pl), when it is there: the sequent proofs of nkm
+:- prolog_load_context(directory, D),
+   atom_concat(D, '/../g4m/g4m.pl', F),
+   (   exists_file(F) -> use_module(F, []) ; true ).
+
+
 % Standard operators, local to this module: a host program (G4+ and
 % nanoCoP declare op(400, xfx, =), op(500, xfy, :), op(500, fy, !), ...)
 % must not change how this file is read.
@@ -108,17 +114,18 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.15.0').
+nkt_version('0.17.0').
 
 % =========================================================================
 % 1. FORMULAS
 % =========================================================================
-% Internal representation: at(Name), bot, imp(A,B), p(A), f(A)
+% Internal representation: at(Name), bot, imp(A,B), and(A,B), or(A,B),
+% p(A), f(A), g(A), h(A)
 % Labeled formula: lf(Label, Formula);  relational formula: rel(L1, L2)
 
 neg_f(A, imp(A, bot)).
 and_f(A, B, and(A, B)).
-or_f(A, B, imp(imp(A, bot), B)).
+or_f(A, B, or(A, B)).
 
 is_and(and(A, B), A, B).
 
@@ -244,7 +251,7 @@ id_unary(Cs, at(A)) --> { atom_chars(A, Cs) }.
 % =========================================================================
 % 3. PRINTING FORMULAS (text and LaTeX)
 % =========================================================================
-% Precedence: 1 = ->, 2 = ∧, 3 = unary/atomic.
+% Precedence: 1 = →, 2 = ∨, 3 = ∧, 4 = unary/atomic.
 
 nkt_fmt(Mode, X, S) :- fmt_item(Mode, X, S).
 
@@ -266,30 +273,36 @@ latex_escape(A, S) :-
 
 sym(text, neg, '¬').
 sym(text, and, ' ∧ ').
+sym(text, or, ' ∨ ').
 sym(text, imp, ' → ').
 sym(text, bot, '⊥').
 sym(ascii, neg, '~').
 sym(ascii, and, ' & ').
+sym(ascii, or, ' | ').
 sym(ascii, imp, ' => ').
 sym(ascii, bot, '#').
 sym(latex, neg, '\\neg ').
 sym(latex, and, ' \\land ').
+sym(latex, or, ' \\lor ').
 sym(latex, imp, ' \\to ').
 sym(latex, bot, '\\bot ').
 
 fmt_f(M, F, Ctx, S) :-
     is_and(F, A, B), !,
-    fmt_f(M, A, 2, SA), fmt_f(M, B, 3, SB), sym(M, and, Op),
+    fmt_f(M, A, 3, SA), fmt_f(M, B, 4, SB), sym(M, and, Op),
+    atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 3, S0, S).
+fmt_f(M, or(A, B), Ctx, S) :- !,
+    fmt_f(M, A, 2, SA), fmt_f(M, B, 3, SB), sym(M, or, Op),
     atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 2, S0, S).
 fmt_f(M, imp(A, bot), _, S) :- !,
-    fmt_f(M, A, 3, SA), sym(M, neg, Op), atom_concat(Op, SA, S).
+    fmt_f(M, A, 4, SA), sym(M, neg, Op), atom_concat(Op, SA, S).
 fmt_f(M, imp(A, B), Ctx, S) :- !,
     fmt_f(M, A, 2, SA), fmt_f(M, B, 1, SB), sym(M, imp, Op),
     atomic_list_concat([SA, Op, SB], S0), paren(Ctx, 1, S0, S).
-fmt_f(M, p(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'P', O), atom_concat(O, SA, S).
-fmt_f(M, f(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'F', O), atom_concat(O, SA, S).
-fmt_f(M, g(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'G', O), atom_concat(O, SA, S).
-fmt_f(M, h(A), _, S) :- !, fmt_f(M, A, 3, SA), tense_op(M, 'H', O), atom_concat(O, SA, S).
+fmt_f(M, p(A), _, S) :- !, fmt_f(M, A, 4, SA), tense_op(M, 'P', O), atom_concat(O, SA, S).
+fmt_f(M, f(A), _, S) :- !, fmt_f(M, A, 4, SA), tense_op(M, 'F', O), atom_concat(O, SA, S).
+fmt_f(M, g(A), _, S) :- !, fmt_f(M, A, 4, SA), tense_op(M, 'G', O), atom_concat(O, SA, S).
+fmt_f(M, h(A), _, S) :- !, fmt_f(M, A, 4, SA), tense_op(M, 'H', O), atom_concat(O, SA, S).
 fmt_f(M, bot, _, S) :- !, sym(M, bot, S).
 fmt_f(latex, at(A), _, S) :- !, latex_escape(A, S).
 fmt_f(_, at(A), _, A).
@@ -432,6 +445,8 @@ cm_det1(Sig, RC, tt(Y, A)) :- member(tt(L, g(A)), Sig), member(L-Y, RC).
 cm_det1(Sig, RC, tt(Y, A)) :- member(tt(L, h(A)), Sig), member(Y-L, RC).
 cm_det1(Sig, _, tt(L, A)) :- member(tt(L, and(A, _)), Sig).
 cm_det1(Sig, _, tt(L, B)) :- member(tt(L, and(_, B)), Sig).
+cm_det1(Sig, _, ff(L, A)) :- member(ff(L, or(A, _)), Sig).
+cm_det1(Sig, _, ff(L, B)) :- member(ff(L, or(_, B)), Sig).
 
 cm_saturate(Frame, K, st(Sig0, Rel0, Ls, Eqs), Open) :-
     rel_closure(Frame, Ls, Rel0, RC),
@@ -465,6 +480,13 @@ cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
     \+ memberchk(ff(L, A), Sig), \+ memberchk(ff(L, B), Sig), !,
     (   ord_add_element(Sig, ff(L, A), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
     ;   ord_add_element(Sig, ff(L, B), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ).
+% 2c. true disjunction: branching
+cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
+    member(tt(L, or(A, B)), Sig),
+    \+ memberchk(tt(L, A), Sig), \+ memberchk(tt(L, B), Sig), !,
+    (   ord_add_element(Sig, tt(L, A), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
+    ;   ord_add_element(Sig, tt(L, B), S1), cm_saturate(Frame, K, st(S1, RC, Ls, Eqs), Open)
     ).
 % 3. existential formula (true P/F, false H/G) without witness
 cm_branch(Frame, K, st(Sig, RC, Ls, Eqs), Open) :-
@@ -614,6 +636,7 @@ eval(M, W, f(A)) :- !, M = model(_, R, _, _), member(W-V, R), eval(M, V, A), !.
 eval(M, W, g(A)) :- !, M = model(_, R, _, _), forall(member(W-V, R), eval(M, V, A)).
 eval(M, W, h(A)) :- !, M = model(_, R, _, _), forall(member(V-W, R), eval(M, V, A)).
 eval(M, W, and(A, B)) :- !, eval(M, W, A), eval(M, W, B).
+eval(M, W, or(A, B)) :- !, ( eval(M, W, A) -> true ; eval(M, W, B) ).
 
 % the model checker: every condition of the frame, read on the finite model
 frame_ok(F, model(Ws, R, _, _)) :-
@@ -794,6 +817,10 @@ prove1(lf(L, bot), C, D, P) :- !,
 prove1(G, C, D, P) :-
     unused_tense_hyp(C, h(L, T, PH)), !,
     tense_elim(G, h(L, T, PH), C, D, P).
+% eager ∨E (invertible): one mark for the two branches
+prove1(G, C, D, P) :-
+    unused_or_hyp(C, h(L, A, B, PH)), !,
+    or_elim(G, h(L, A, B, PH), C, D, P).
 % ⊥: elimination of an implication ending in ⊥
 prove1(gbot, C, D, P) :- !,
     (   C = c(H, _, _, _, _),
@@ -825,6 +852,11 @@ prove1(lf(L, F), C, D, P) :-
     chain(G, As, F), As \== [],
     prove_all(L, As, C, D, PAs),
     build_impE(PH, L, G, As, PAs, P).
+% ∨I1, ∨I2
+prove1(lf(L, or(A, B)), C, D, rule(orI1, lf(L, or(A, B)), [P], [])) :-
+    prove(lf(L, A), C, D, P).
+prove1(lf(L, or(A, B)), C, D, rule(orI2, lf(L, or(A, B)), [P], [])) :-
+    prove(lf(L, B), C, D, P).
 prove1(lf(L, F), C, D, P) :-
     has_opt(C, trans), trans_step(lf(L, F), C, D, P).
 prove1(lf(L, F), C, D, P) :-
@@ -1015,6 +1047,26 @@ build_impE(P0, L, imp(A, B), [A|As], [PA|PAs], P) :-
 unused_tense_hyp(c(H, _, U, _, _), h(L, T, P)) :-
     member(h(L, T, P), H), ( T = p(_) ; T = f(_) ),
     \+ memberchk(L-T, U).
+
+unused_or_hyp(c(H, _, U, _, _), h(L, A, B, P)) :-
+    member(h(L, or(A, B), P), H),
+    \+ memberchk(L-or(A, B), U).
+
+or_elim(G, h(L, A, B, PH), C, D, P) :-
+    new_mark(N),
+    C = c(H, R, U, Hi, O),
+    C0 = c(H, R, [L-or(A, B)|U], Hi, O),
+    assume(lf(L, A), N, C0, C1), prove(G, C1, D, S1a),
+    assume(lf(L, B), N, C0, C2), prove(G, C2, D, S2a),
+    (   G == gbot
+    ->  relabel_bot(S1a, L, S1), relabel_bot(S2a, L, S2)
+    ;   S1 = S1a, S2 = S2a
+    ),
+    concl(S1, Concl),
+    (   \+ uses_mark(S1, N) -> P = S1
+    ;   \+ uses_mark(S2, N) -> P = S2
+    ;   P = rule(orE, Concl, [PH, S1, S2], [N])
+    ).
 
 tense_elim(G, h(L, T, PH), C, D, P) :-
     ctx_labels(G, C, Ls), fresh_label(Ls, X),
@@ -1249,6 +1301,12 @@ rule_ok(andI, lf(L, F), [lf(L, A), lf(L, B)], [], _, [O1, O2], Open) :-
 rule_ok(andI_TL, lf(_, F), [lf(_, A), lf(_, B)], [], O, [O1, O2], Open) :-
     memberchk(tl, O), is_and(F, A, B), append(O1, O2, Open).
 rule_ok(andE1, lf(L, A), [lf(L, F)], [], _, [O1], O1) :- is_and(F, A, _).
+rule_ok(orI1, lf(L, or(A, _)), [lf(L, A)], [], _, [O1], O1).
+rule_ok(orI2, lf(L, or(_, B)), [lf(L, B)], [], _, [O1], O1).
+rule_ok(orE, C, [lf(L, or(A, B)), C, C], Ms, _, [O1, O2, O3], Open) :-
+    discharge(O2, Ms, [lf(L, A)], R2),
+    discharge(O3, Ms, [lf(L, B)], R3),
+    append([O1, R2, R3], Open).
 rule_ok(andE2, lf(L, B), [lf(L, F)], [], _, [O1], O1) :- is_and(F, _, B).
 rule_ok(pI, lf(L, p(A)), [lf(X, A), rel(X, L)], [], _, [O1, O2], Open) :-
     append(O1, O2, Open).
@@ -1338,6 +1396,9 @@ rule_name(text, andI, '∧I').
 rule_name(text, andI_TL, '∧I_TL').
 rule_name(text, andE1, '∧E1').
 rule_name(text, andE2, '∧E2').
+rule_name(text, orI1, '∨I1').
+rule_name(text, orI2, '∨I2').
+rule_name(text, orE, '∨E').
 rule_name(text, trans, 'trans<').
 rule_name(text, conn(_, _), 'conn<').
 rule_name(M, geo(Name, _), S) :- geo_name(M, Name, S).
@@ -1348,6 +1409,9 @@ rule_name(latex, andI, '{\\land}\\mathrm{I}').
 rule_name(latex, andI_TL, '{\\land}\\mathrm{I}_{TL}').
 rule_name(latex, andE1, '{\\land}\\mathrm{E}_1').
 rule_name(latex, andE2, '{\\land}\\mathrm{E}_2').
+rule_name(latex, orI1, '{\\lor}\\mathrm{I}_1').
+rule_name(latex, orI2, '{\\lor}\\mathrm{I}_2').
+rule_name(latex, orE, '{\\lor}\\mathrm{E}').
 rule_name(latex, trans, '\\mathrm{trans}_<').
 rule_name(latex, conn(_, _), '\\mathrm{conn}_<').
 
@@ -1626,6 +1690,15 @@ fl_rule(fE(X), _, [Maj, Sub], Ms, D, S0, S, [K, I-J]) :- !,
     ;   Hs = [lf(X, A)-X, rel(B, X)-none]
     ),
     fl_sub(Hs, Ms, [X], Sub, D, S1, S, I-J).
+fl_rule(orE, _, [Maj, Sub1, Sub2], Ms, D, S0, S, [K, I1-J1, I2-J2]) :- !,
+    fl_proof(Maj, D, S0, S1, K),
+    concl(Maj, lf(L, or(A, B))),
+    % what either branch can derive outside them comes first, so that
+    % nothing stands between the two subproofs
+    hoist_cands(Sub1, Ms, [], C1), hoist_cands(Sub2, Ms, [], C2), append(C1, C2, Cs),
+    fl_prems(Cs, D, S1, S1h, _),
+    fl_sub([lf(L, A)-none], Ms, [], Sub1, D, S1h, S2, I1-J1),
+    fl_sub([lf(L, B)-none], Ms, [], Sub2, D, S2, S, I2-J2).
 fl_rule(trans, _, [R1, R2, Sub], Ms, D, S0, S, [K1, K2, I-J]) :- !,
     fl_proof(R1, D, S0, S1, K1),
     fl_proof(R2, D, S1, S2, K2),
@@ -1745,6 +1818,9 @@ fitch_rule(latex, andI, '$ \\land I $').
 fitch_rule(latex, andI_TL, '$ \\land I_{TL} $').
 fitch_rule(latex, andE1, '$ \\land E $').
 fitch_rule(latex, andE2, '$ \\land E $').
+fitch_rule(latex, orI1, '$ \\lor I $').
+fitch_rule(latex, orI2, '$ \\lor I $').
+fitch_rule(latex, orE, '$ \\lor E $').
 fitch_rule(latex, reit, 'R').
 fitch_rule(_, trans, trans) :- modal, !.
 fitch_rule(latex, reitK, 'R$_{\\Box}$').
@@ -1767,6 +1843,9 @@ fitch_rule(text, andI, '∧I').
 fitch_rule(text, andI_TL, '∧I_TL').
 fitch_rule(text, andE1, '∧E').
 fitch_rule(text, andE2, '∧E').
+fitch_rule(text, orI1, '∨I').
+fitch_rule(text, orI2, '∨I').
+fitch_rule(text, orE, '∨E').
 fitch_rule(text, reit, 'R').
 fitch_rule(text, trans, 'trans<').
 fitch_rule(text, conn(_, _), 'conn<').
@@ -1973,6 +2052,9 @@ tr_build(Frame, K, S, t([], split([T1, T2]))) :-
     ;   member(ff(L, and(A, B)), Sig),
         \+ memberchk(ff(L, A), Sig), \+ memberchk(ff(L, B), Sig)
     ->  J = j('¬∧', [ff(L, and(A, B))]), I1 = ff(L, A), I2 = ff(L, B)
+    ;   member(tt(L, or(A, B)), Sig),
+        \+ memberchk(tt(L, A), Sig), \+ memberchk(tt(L, B), Sig)
+    ->  J = j('∨', [tt(L, or(A, B))]), I1 = tt(L, A), I2 = tt(L, B)
     ), !,
     tr_branch(Frame, K, S, I1, J, T1),
     tr_branch(Frame, K, S, I2, J, T2).
@@ -2079,6 +2161,8 @@ tr_det1(ff(L, imp(A, B)), _, tt(L, A), j(R, [ff(L, imp(A, B))])) :-
 tr_det1(ff(L, imp(_, B)), _, ff(L, B), j('¬→', [ff(L, imp(_, B))])) :- B \== bot.
 tr_det1(tt(L, and(A, _)), _, tt(L, A), j('∧', [tt(L, and(A, _))])).
 tr_det1(tt(L, and(_, B)), _, tt(L, B), j('∧', [tt(L, and(_, B))])).
+tr_det1(ff(L, or(A, _)), _, ff(L, A), j('¬∨', [ff(L, or(A, _))])).
+tr_det1(ff(L, or(_, B)), _, ff(L, B), j('¬∨', [ff(L, or(_, B))])).
 tr_det1(ff(L, p(A)), Rel, ff(Y, A), j('¬P', [ff(L, p(A)), r(Y, L)])) :- member(Y-L, Rel).
 tr_det1(ff(L, f(A)), Rel, ff(Y, A), j('¬F', [ff(L, f(A)), r(L, Y)])) :- member(L-Y, Rel).
 tr_det1(tt(L, h(A)), Rel, tt(Y, A), j('H', [tt(L, h(A)), r(Y, L)])) :- member(Y-L, Rel).
@@ -2356,6 +2440,7 @@ nkt(S, Opts0, result(CM, Proof)) :-
             format('    ~w is enabled: searching for a derivation anyway.~n', [TLn])
         ;   true
         ),
+        modal_sequent(Prems, Concl, Opts, Out),
         (   nkt_prove(Prems, Concl, Opts, P)
         ->  (   nkt_check(P, Prems, Opts)
             ->  format('    Proof found and checked.~n~n'),
@@ -2373,6 +2458,24 @@ nkt(S, Opts0, result(CM, Proof)) :-
             ),
             Proof = none
         )
+    ).
+
+% In the modal language, when the countermodel tree closes, the proof in
+% G4m (g4m.pl: G4+ for modal logic, a labelled G4 sequent calculus) comes
+% before the natural deduction of nkm, in the layout of G4+, with the
+% weakest logic (minimal, intuitionistic, classical) in which the formula
+% is valid. Option sequent(false) leaves it out. G4m is loaded beside nkt
+% (prover_loader.pl in SWI-Tinker; ../g4m/g4m.pl otherwise).
+modal_sequent(Prems, Concl, Opts, Out) :-
+    (   modal, \+ option(sequent(false), Opts),
+        current_predicate(g4m:(g4m_section/5))
+    ->  findall(X, ( member(X, [refl, sym, trans, eucl, ser_r]), memberchk(X, Opts) ), Fr),
+        g4m:g4m_from_nkt(Prems, Concl, Ps1, G1),
+        (   Out == text -> M = text ; M = latex ),
+        catch(g4m:g4m_section(Ps1, G1, Fr, M, _), E,
+              ( print_message(warning, E), format('    G4m: no sequent proof (error).~n') )),
+        nl
+    ;   true
     ).
 
 % as in G4+: section headers, then raw LaTeX
@@ -2461,7 +2564,7 @@ known_opt(O) :- modal, atom(O), memberchk(O, [refl, sym, eucl]), !.
 known_opt(system(kl)) :- !.
 known_opt(O) :- compound(O), functor(O, F, 1),
     memberchk(F, [lemma, max_depth, max_worlds, inferences, geo_max, latex, output,
-                  tree, fitch, trans_place]).
+                  tree, fitch, trans_place, sequent]).
 
 % nkm/1,2,3: the modal language. □A is G A and ◇A is F A of the temporal
 % core; a formula without a label is at the world w, and a formula alone
@@ -2493,8 +2596,11 @@ nkm_help :-
     format('k5      euclidean                       s5      reflexive, symmetric, transitive~n'),
     format('kb      symmetric                       kd45    serial, transitive, euclidean~n~n'),
     format('Conditions that can be combined: refl, sym, trans, eucl, ser~n'),
-    format('Other: output(text), tree(false), fitch(false), fitch(labelled), max_depth(N),~n'),
-    format('       max_worlds(N)~n~n'),
+    format('When the countermodel tree closes, the proof in G4m (G4+ for modal logic) comes~n'),
+    format('first, with the weakest logic (minimal, intuitionistic, classical); then the~n'),
+    format('natural deduction of nkm. G4m alone: g4m("formula", System).~n~n'),
+    format('Other: output(text), tree(false), sequent(false), fitch(false), fitch(labelled),~n       max_depth(N),'),
+    format(' max_worlds(N)~n~n'),
     format('Fitch style (Fitch 1952, with worlds): □ in the margin marks a strict subproof,~n'),
     format('whose flag is its world. R□: □A outside, A inside; R4: □A reiterated as □A~n'),
     format('(trans); □E: □A gives A at the same world (refl). fitch(labelled): R as lines.~n~n'),

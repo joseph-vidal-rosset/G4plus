@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>nkm — modal logic prover</title>
+<title>G4m and nkm — modal logic provers</title>
 <link rel="stylesheet" href="composer.css">
 </head>
 <body>
 <main>
 <nav class="builders">Query builders: <a href="g4.html">propositional and first-order logic (G4+)</a> · <a href="../nkt/composer.html">temporal logic (Volpe)</a> · <b>modal logic</b></nav>
-<h1>nkm — a prover for modal logic</h1>
-<p class="sub">Countermodels and derivations in labeled natural deduction for modal logics, in the style of Simpson and Viganò, on the core of the temporal prover nkt. Write a formula or a sequent, choose a system, and run it in SWI-Tinker.</p>
+<h1>G4m and nkm — provers for modal logic</h1>
+<p class="sub">Countermodels, proofs in a labelled G4 sequent calculus (G4m: G4+ for modal logic) with the weakest logic in which the formula is valid, and derivations in labelled natural deduction (nkm, on the core of the temporal prover nkt). Write a formula or a sequent, choose a system, and run it in SWI-Tinker.</p>
 
 <div class="panel">
   <label class="title" for="seq">Formula or sequent</label>
@@ -56,6 +56,7 @@
   <div class="choices">
     <label title="Unicode trees and Fitch proofs instead of LaTeX"><input type="checkbox" id="text"> plain text output</label>
     <label title="relations as lines, without strict subproofs"><input type="checkbox" id="labelled"> labelled Fitch proof</label>
+    <label title="leave out the G4m sequent proof"><input type="checkbox" id="nosequent"> no sequent proof</label>
   </div>
 
   <div id="query"></div>
@@ -69,7 +70,7 @@
 </div>
 
 <h2>How to read the answer</h2>
-<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland, with worlds as labels). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, the prover searches for a derivation in labeled natural deduction and checks it: the rules □I, □E, ◇I, ◇E, and for the frame conditions the relational rules refl, sym, trans, eucl and ser, which discharge relational assumptions. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
+<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland, with worlds as labels). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, G4m gives a proof in its labelled sequent calculus, in the layout of G4+, and names the weakest logic in which the formula is valid: minimal, intuitionistic or classical. G4m is Dyckhoff's contraction-free G4 at each world, with the modal rules of Simpson's labelled calculus and the frame conditions as a closure of the accessibility relation; at the classical level, Negri's G3K. Then nkm searches for a derivation in labeled natural deduction and checks it: the rules □I, □E, ◇I, ◇E, and for the frame conditions the relational rules refl, sym, trans, eucl and ser, which discharge relational assumptions. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
 <p>The Fitch proof follows Fitch's <i>Symbolic Logic</i> (1952, §§ 11–12), with the worlds kept as labels: □ in the margin marks a strict subproof, whose flag is its world, and the relation to that world is implicit. <b>R□</b> reiterates □A into the strict subproof as A (K); <b>R4</b> reiterates □A as □A (transitivity: Fitch's own system, S4); <b>□E</b> gives A from □A at the same world (reflexivity: Fitch's nec elim), and <b>◇I</b> gives ◇A from A there (pos int); <b>◇E</b> is Fitch's pos elim, which gives ◇C from ◇A and a strict subproof from A to C. Fitch's system stops at S4: for symmetry and euclideanity (B, K5, S5) the relational subproofs stay, with explicit lines w R v. The tree-style derivation is the labelled one of Simpson and Viganò; check “labelled Fitch proof” to write the relations as lines in the Fitch proof as well.</p>
 <table>
 <tr><th>system</th><th>conditions on R</th><th>characteristic axiom</th></tr>
@@ -115,6 +116,7 @@ In SWI-Tinker, <code>nkm_help.</code> lists the systems and options.
   var conds = Array.prototype.slice.call(document.querySelectorAll("#conds input"));
   var text = document.getElementById("text");
   var labelled = document.getElementById("labelled");
+  var nosequent = document.getElementById("nosequent");
   function system() { return document.querySelector("input[name=sys]:checked").value; }
   function quote(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
 
@@ -125,6 +127,7 @@ In SWI-Tinker, <code>nkm_help.</code> lists the systems and options.
       conds.forEach(function (c) { if (c.checked) opts.push(c.value); });
       if (text.checked) opts.push("output(text)");
       if (labelled.checked) opts.push("fitch(labelled)");
+      if (nosequent.checked) opts.push("sequent(false)");
       var o = opts.length === 1 ? opts[0] : "[" + opts.join(", ") + "]";
       return "nkm(" + quote(seq.value.trim()) + ", " + o + ").";
     },

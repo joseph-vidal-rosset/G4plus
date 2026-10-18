@@ -28,4 +28,8 @@ host_check :-
     sub_string(O2, _, _, _, "not derivable"),
     with_output_to(string(O3), nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl])),
     sub_string(O3, _, _, _, "\\begin{fitch}"),
-    writeln('% host operators (G4+, nanoCoP): nkt loads and runs correctly').
+    with_output_to(string(O4), nkm("□p ∧ ◇(q ∨ r) → ◇(p ∧ q) ∨ ◇(p ∧ r)", [k, tree(false)])),
+    sub_string(O4, _, _, _, "--- Sequent Calculus Proof ---"),
+    sub_string(O4, _, _, _, "--- Minimal logic ---"),
+    sub_string(O4, _, _, _, "Proof found and checked"),
+    writeln('% host operators (G4+, nanoCoP): nkt and G4m load and run correctly').

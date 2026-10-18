@@ -3,7 +3,7 @@
 
 This file records the decisions taken and the work that remains, so that
 work can resume after an interruption without reconstructing the context.
-Last updated: 2026-10-17 (nkt 0.15.0, branch =nkt=).
+Last updated: 2026-10-18 (nkt 0.17.0, branch =nkt=).
 
 * State (0.12.1)
 
@@ -114,6 +114,32 @@ Last updated: 2026-10-17 (nkt 0.15.0, branch =nkt=).
    dans le drapeau?"): Klüwer's =\fitchmodalh{\Box}=, taught to the
    SVG renderer of tinker.html (inline script, parseFitchLine and
    generateFitchSVG) by =tinker/fitch-modal-patch.py=.
+3f. *Open (2026-10-17)*: a modal sequent calculus. Joseph does not want a
+   native G3K beside G4 ("faire du G3K natif alors qu'on a du G4 me
+   chiffonne"). Tested on a copy of G4+ 1.4: the standard translations of
+   4 and 5 are valid in minimal logic, but G4+ fails ("Failed to prove"
+   at the iteration limit 4; "Undetermined" at 5, 6, 8, the bound of one
+   million inferences reached): the frame condition as a universal axiom
+   with three variables makes the instantiations explode; T passes in
+   minimal logic. Leads, nothing decided: (a) frame conditions as
+   geometric rules for R inside G4+ (Negri's axioms as rules, G4 not G3);
+   (b) G4-style modal calculi (Iemhoff; van der Giessen and Iemhoff) — to
+   check in the literature; (c) Otten's nanoCoP-M 2.0 (D, T, S4, S5,
+   classical, prefixes) as an independent check of nkm, as nanoCoP is for
+   G4+. 0.14.0 and 0.15.0 committed together (aa0d199, branch nkt).
+3g. *g4m and ∨ primitive (2026-10-18)*. Design note
+   =doc/g4-modal-design.org= (Simpson's labelled calculus, Dyckhoff's
+   split of L→, Iemhoff's L□→, frame conditions as a closure; Negri's
+   G3K at the classical level); prototype =g4m/g4m.pl= compared with nkm
+   in =doc/g4m-vs-nkm.org=: same verdicts on 57 cases, g4m faster and
+   giving the logical level. Joseph's decision: keep nkm for natural
+   deduction and countermodels, g4m for proofs and levels. First step
+   done: ∨ primitive in nkt (0.16.0). Integration (0.17.0), as Joseph
+   decided: name "G4m" in the text (the article explains it is G4+ for
+   modal logic), file =g4m.pl=; G4+'s rule names except for the modal
+   rules; a separate file loaded by =prover_loader.pl= (simplest to
+   deploy), the filiation stated in the comments and the article. Next:
+   the blog article on modal logic (G4m, nkm, Fitch's strict subproofs).
 4. *Modal module* (decided): a separate module beside =nkt=, sharing a
    common core (labeled formulas, =geo_rule= table, frame conditions,
    unsigned trees, model checker):
