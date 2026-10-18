@@ -141,6 +141,15 @@ test(iff_both_proved) :-
     once(sub_string(Out, _, _, _, "biconditional: each direction")),
     once(sub_string(Out, _, _, _, "--- Intuitionistic logic ---")),
     once(sub_string(Out, _, _, _, "--- Classical logic ---")).
+% LaTeX output grouped by style (as G4+), so that SWI-Tinker renders both
+% directions in each section: both natural deductions after both G4m proofs
+test(iff_grouped_by_style) :-
+    with_output_to(string(Out), nkm("□p ↔ ¬◇¬p", [k])),
+    sub_string(Out, B1, _, _, "--- Natural Deduction (tree style) ---"),
+    sub_string(Out, B2, _, _, "--- Natural Deduction (flag style) ---"), B1 < B2,
+    aggregate_all(count, ( sub_string(Out, B, _, _, "--- Sequent Calculus Proof ---"), B < B1 ), 2),
+    aggregate_all(count, ( sub_string(Out, B, _, _, "\\begin{prooftree}"), B > B1, B < B2 ), 2),
+    aggregate_all(count, ( sub_string(Out, B, _, _, "\\begin{fitch}"), B > B2 ), 2).
 test(iff_temporal) :-
     with_output_to(string(Out), nkt("⊢ x : GQ ↔ ¬F¬Q", [kt, tree(false), fitch(false)])),
     aggregate_all(count, sub_string(Out, _, _, _, "Proof found and checked"), 2).

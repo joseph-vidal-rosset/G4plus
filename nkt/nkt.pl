@@ -2445,9 +2445,37 @@ nkt(S, Opts0, R) :-
     ;   Cs = [C1, C2],
         format('~n=== ~w~n    biconditional: each direction is proved separately, as in G4+~n', [S]),
         dir_title(Prems, C1, T1), dir_title(Prems, C2, T2),
-        nkt_run(T1, Prems, C1, Opts0, R1),
-        nkt_run(T2, Prems, C2, Opts0, R2),
+        (   is_list(Opts0) -> O0 = Opts0 ; O0 = [Opts0] ),
+        normalize_opts(O0, Opts, _),
+        (   option(output(text), Opts)
+        ->  nkt_run(T1, Prems, C1, O0, R1),
+            nkt_run(T2, Prems, C2, O0, R2)
+        ;   % LaTeX: as G4+, the output is grouped by style, not by direction,
+            % so that SWI-Tinker renders the two directions in each section
+            nkt_run(T1, Prems, C1, [defer_nd(true)|O0], R1),
+            nkt_run(T2, Prems, C2, [defer_nd(true)|O0], R2),
+            print_latex_dirs([1-T1-R1, 2-T2-R2], Prems, Opts)
+        ),
         R = iff(R1, R2)
+    ).
+
+print_latex_dirs(Ds, Prems, Opts) :-
+    include([_-_-result(_, P)]>>( P = rule(_, _, _, _) ; P = lemma(_, _, _) ), Ds, Ok),
+    (   Ok == [] -> true
+    ;   format('--- Natural Deduction (tree style) ---~n~n'),
+        forall(member(I-T-result(_, P), Ok),
+               ( format('Direction ~w: ~w~n~n', [I, T]),
+                 forall(sub_lemma(P, Nm, C, PL),
+                        ( lemma_ascii(Nm, NA), fmt_item(ascii, C, CS),
+                          format('Lemma ~w : ~w~n~n', [NA, CS]), nkt_latex(PL), nl )),
+                 nkt_latex(P), nl )),
+        (   option(fitch(false), Opts) -> true
+        ;   format('--- Natural Deduction (flag style) ---~n~n'),
+            forall(member(I-T-result(_, P), Ok),
+                   ( format('Direction ~w: ~w~n~n', [I, T]),
+                     with_fitch_style(Opts, nkt_fitch_latex(Prems, P)), nl ))
+        ),
+        format('Q.E.D.~n')
     ).
 
 dir_title(Prems, C, T) :-
@@ -2488,7 +2516,8 @@ nkt_run(S, Prems, Concl, Opts0, result(CM, Proof)) :-
         (   nkt_prove(Prems, Concl, Opts, P)
         ->  (   nkt_check(P, Prems, Opts)
             ->  format('    Proof found and checked.~n~n'),
-                (   Out == text -> print_text_output(Prems, P, Opts)
+                (   option(defer_nd(true), Opts) -> true      % printed by nkt/3
+                ;   Out == text -> print_text_output(Prems, P, Opts)
                 ;   print_latex_output(Prems, P, Opts)
                 ),
                 Proof = P
@@ -2608,7 +2637,7 @@ known_opt(O) :- modal, atom(O), memberchk(O, [refl, sym, eucl]), !.
 known_opt(system(kl)) :- !.
 known_opt(O) :- compound(O), functor(O, F, 1),
     memberchk(F, [lemma, max_depth, max_worlds, inferences, geo_max, latex, output,
-                  tree, fitch, trans_place, sequent]).
+                  tree, fitch, trans_place, sequent, defer_nd]).
 
 % nkm/1,2,3: the modal language. □A is G A and ◇A is F A of the temporal
 % core; a formula without a label is at the world w, and a formula alone
