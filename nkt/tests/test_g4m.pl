@@ -63,6 +63,16 @@ test(checker_rejects) :-
     g4m_parse("□p → □□p", Ps2, G2), g4m_prove(Ps2, G2, [system(s4)], _, P2),
     \+ with_output_to(string(_), g4m_check(P2, k)).                   % wrong frame
 
+% a relation taken from the closure is shown with its frame conditions
+test(closure_shown) :-
+    g4m_parse("□p → □□p", Ps, G),
+    with_output_to(string(Out), g4m:g4m_section(Ps, G, s4, text, _)),
+    once(sub_string(Out, _, _, _, "L□ (trans)")).
+test(closure_shown_latex) :-
+    g4m_parse("◇p → □◇p", Ps, G),
+    with_output_to(string(Out), g4m:g4m_section(Ps, G, s5, latex, _)),
+    once(sub_string(Out, _, _, _, "R\\Diamond_{\\mathrm{sym, trans}}")).
+
 % nkm shows the G4m proof (in G4+'s layout), unless sequent(false)
 test(nkm_shows_g4m) :-
     with_output_to(string(Out), nkm("□p → □□p", [s4, tree(false)])),

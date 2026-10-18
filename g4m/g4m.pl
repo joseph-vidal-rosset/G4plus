@@ -390,7 +390,8 @@ g4m_section(Prems, Goal, Sys, Mode, R) :-
         ->  g4m_size(P, N),
             format('% SZS status Theorem~n~nG4m proof in ~w logic (~w steps, checked)~n~n', [Level, N]),
             format('--- Sequent Calculus Proof ---~n~n'),
-            (   Mode == text -> g4m_text(P) ; g4m_latex(P, L), write(L) ), nl,
+            frame(Sys, F), annotate(F, P, PA),
+            (   Mode == text -> g4m_text(PA) ; g4m_latex(PA, L), write(L) ), nl,
             R = proof(Level, P)
         ;   format('% SZS status Error~n~nG4m proof REJECTED by the checker~n'), R = rejected(P)
         )
@@ -567,7 +568,41 @@ side(M, G, Gam, L) :-
     ;   atomic_list_concat([RS, Sep, FS], L)
     ).
 
+% annotate(+Frame, +Proof, -Proof1): for display only (after the check).
+% When L□, R◇ or L◇→ uses a relation x R y that is not in the sequent but
+% in its closure, the rule is shown with the frame conditions that give
+% it (the smallest set): L□ (trans), R◇ (refl), ...
+annotate(F, n(R, S, Ps), n(R1, S, Ps1)) :-
+    maplist(annotate(F), Ps, Ps1),
+    (   used_rel(R, S, X, Y), seq_graph(S, G, Ls), \+ memberchk(r(X, Y), G),
+        why(F, Ls, G, X, Y, Why)
+    ->  R1 = via(R, Why)
+    ;   R1 = R
+    ).
+
+used_rel(boxL(X, Y, _), _, X, Y).
+used_rel(diaR(X, Y, _), _, X, Y).
+used_rel(diaR(Y), seq(_, _, lf(X, _)), X, Y).
+used_rel(diaImpL(Y), seq(_, Gam, _), X, Y) :- member(lf(X, imp(dia(_), _)), Gam), !.
+
+seq_graph(seq(G, Gam, Z), G, Ls) :- kl(G, Gam, Z, Ls).
+seq_graph(cseq(G, Gam, Del), G, Ls) :- append(Gam, Del, GD), kl(G, GD, lf(w, bot), Ls).
+
+why(F, Ls, G, X, Y, Why) :-
+    include([C]>>memberchk(C, [refl, sym, trans, eucl]), F, Hs),
+    length(Hs, N), between(1, N, K), length(Why, K),
+    subseq_of(Hs, Why), closure(Why, Ls, G, Cl), memberchk(r(X, Y), Cl), !.
+
+subseq_of([], []).
+subseq_of([X|Xs], [X|Ys]) :- subseq_of(Xs, Ys).
+subseq_of([_|Xs], Ys) :- subseq_of(Xs, Ys).
+
 % rule names: text and LaTeX
+rule_name(M, via(R, Why), N) :- !,
+    rule_name(M, R, N0), atomic_list_concat(Why, ', ', W),
+    (   M == latex -> format(atom(N), '~w_{\\mathrm{~w}}', [N0, W])
+    ;   format(atom(N), '~w (~w)', [N0, W])
+    ).
 rule_name(M, R, N) :- functor(R, F, _), rn(F, T, L), ( M == latex -> N = L ; N = T ).
 rn(ax,      'Ax.',  'Ax.').
 rn(botL,    'L⊥',   'L\\bot').

@@ -203,7 +203,10 @@ bussproofs, which SWI-Tinker renders with Ctrl-M. G4m is Dyckhoff's G4
 at each world, with the modal rules of Simpson's labelled calculus, the
 frame conditions as a closure of the accessibility relation, and Negri's
 G3K at the classical level; its proofs are checked by its own checker.
-=sequent(false)= leaves it out; =g4m("□p → □□p", s4)= runs it alone.
+When L□, R◇ or L◇→ uses a relation that is not in the sequent but in
+its closure, the rule is shown with the frame conditions that give it:
+L□ (trans) in the proof of 4 in S4, R◇ (sym) in that of B. =sequent(false)=
+leaves the G4m proof out; =g4m("□p → □□p", s4)= runs it alone.
 
 ** Fitch style with worlds
 
@@ -325,6 +328,11 @@ when that file exists (=private/= is not under version control), else in
 
 * Changelog
 
+- 0.17.1 (2026-10-18) — in a G4m proof, a relation taken from the
+  closure is shown in the rule: L□ (trans), R◇ (sym). The three query
+  builders have the same navigation line, in the order of the banner;
+  the modal page names its sources (Dyckhoff, Simpson, Negri, Iemhoff,
+  Viganò, Fitch).
 - 0.17.0 (2026-10-18) — G4m (=g4m/g4m.pl=), G4+ for modal logic: a
   labelled G4 sequent calculus (design: =doc/g4-modal-design.org=;
   comparison with nkm: =doc/g4m-vs-nkm.org=). nkm shows its proof, when

@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-<nav class="builders">Query builders: <a href="g4.html">propositional and first-order logic (G4+)</a> · <a href="../nkt/composer.html">temporal logic (Volpe)</a> · <b>modal logic</b></nav>
+<nav class="builders">Query builders: <a href="g4.html">propositional and first-order logic (G4+)</a> · <b>modal logic (G4m, nkm)</b> · <a href="../nkt/composer.html">temporal logic (Volpe)</a></nav>
 <h1>G4m and nkm — provers for modal logic</h1>
 <p class="sub">Countermodels, proofs in a labelled G4 sequent calculus (G4m: G4+ for modal logic) with the weakest logic in which the formula is valid, and derivations in labelled natural deduction (nkm, on the core of the temporal prover nkt). Write a formula or a sequent, choose a system, and run it in SWI-Tinker.</p>
 
@@ -87,8 +87,8 @@
 <p class="hint">The conditions can be added to any system, for instance K4 with a symmetric R.</p>
 
 <footer>
-nkm, by Joseph Vidal-Rosset, on the core of nkt, after A. Simpson, <i>The Proof Theory and Semantics of Intuitionistic Modal Logic</i> (PhD thesis, Edinburgh, 1994) and L. Viganò, <i>Labelled Non-Classical Logics</i> (Kluwer, 2000).
-In SWI-Tinker, <code>nkm_help.</code> lists the systems and options.
+G4m and nkm, by Joseph Vidal-Rosset. G4m is G4+ for modal logic: R. Dyckhoff's contraction-free calculus G4 with the labelled modal rules of A. Simpson, <i>The Proof Theory and Semantics of Intuitionistic Modal Logic</i> (PhD thesis, Edinburgh, 1994) and S. Negri, “Proof analysis in modal logic” (<i>J. Philos. Logic</i>, 2005), and R. Iemhoff's rules for □ and ◇ under an implication. nkm is on the core of nkt, after Simpson and L. Viganò, <i>Labelled Non-Classical Logics</i> (Kluwer, 2000); its Fitch proofs follow F. B. Fitch, <i>Symbolic Logic</i> (1952).
+In SWI-Tinker, <code>nkm_help.</code> lists the systems and options; <code>g4m("…", s4).</code> runs G4m alone. In a G4m proof, L□ (trans) says that the relation it uses comes from the frame condition named, not from the sequent.
 </footer>
 </main>
 

@@ -89,10 +89,11 @@ p → □◇p                         t      countermodel -     0.2      none   
    combinations are minimal; ¬◇¬p → □p and ¬□¬p → ◇p are classical,
    their converses intuitionistic; ◇⊥ → ⊥ and ¬□⊥ (D) are
    intuitionistic, not minimal: with ⊥ an atom, y:⊥ does not give w:⊥.
-3. *Frame conditions.* g4m: a closure of the graph (Simpson), invisible
-   in the proof (□L may use w R v2 obtained by transitivity, with no
-   step showing it); nkm: relational rules that discharge assumptions,
-   visible (trans, sym, eucl, refl) — the source of the Fitch style.
+3. *Frame conditions.* g4m: a closure of the graph (Simpson), with no
+   step in the proof; since 0.17.0 the rule that uses a relation of the
+   closure names the conditions that give it (L□ (trans), R◇ (sym)).
+   nkm: relational rules that discharge assumptions, steps of the proof
+   (trans, sym, eucl, refl) — the source of the Fitch style.
 4. *Non-theorems.* g4m only fails within its bounds: it gives no
    countermodel and cannot say "invalid" (□◇p → ◇□p in S4: 413 ms to
    exhaust the budget). nkm gives a checked countermodel at once.
