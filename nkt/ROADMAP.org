@@ -130,7 +130,8 @@ Last updated: 2026-10-18 (nkt 0.17.0, branch =nkt=).
 3g. *g4m and ∨ primitive (2026-10-18)*. Design note
    =doc/g4-modal-design.org= (Simpson's labelled calculus, Dyckhoff's
    split of L→, Iemhoff's L□→, frame conditions as a closure; Negri's
-   G3K at the classical level); prototype =g4m/g4m.pl= compared with nkm
+   G3K at the classical level, replaced in 0.17.2 by G4 + IP as in G4+);
+   prototype =g4m/g4m.pl= compared with nkm
    in =doc/g4m-vs-nkm.org=: same verdicts on 57 cases, g4m faster and
    giving the logical level. Joseph's decision: keep nkm for natural
    deduction and countermodels, g4m for proofs and levels. First step

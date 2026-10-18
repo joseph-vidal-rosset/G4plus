@@ -114,7 +114,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.17.1').
+nkt_version('0.17.3').
 
 % =========================================================================
 % 1. FORMULAS
@@ -149,16 +149,35 @@ nkt_parse(Text, Premisses, Conclusion) :-
     tokens(Cs, Toks0),
     % modal language: a formula alone is a theorem to prove
     (   modal, \+ memberchk(turn, Toks0) -> Toks = [turn|Toks0] ; Toks = Toks0 ),
-    (   phrase(sequent(Premisses, Conclusion), Toks)
-    ->  true
+    (   phrase(sequent(Ps0, C0), Toks)
+    ->  iff_expand(Ps0, Premisses), iff_expand(C0, Conclusion)
     ;   throw(error(syntax_error(nkt_sequent), Text))
     ).
+
+% nkt_parse_dirs(+Text, -Premisses, -Conclusions): as nkt_parse/3, but a
+% principal biconditional gives its two directions, as in G4+
+nkt_parse_dirs(Text, Premisses, Cs) :-
+    text_chars(Text, Chs), tokens(Chs, Toks0),
+    (   modal, \+ memberchk(turn, Toks0) -> Toks = [turn|Toks0] ; Toks = Toks0 ),
+    (   phrase(sequent(Ps0, C0), Toks)
+    ->  iff_expand(Ps0, Premisses),
+        (   C0 = lf(L, iff(A, B))
+        ->  iff_expand(lf(L, imp(A, B)), C1), iff_expand(lf(L, imp(B, A)), C2), Cs = [C1, C2]
+        ;   iff_expand(C0, C), Cs = [C]
+        )
+    ;   throw(error(syntax_error(nkt_sequent), Text))
+    ).
+
+iff_expand(iff(A, B), and(imp(A1, B1), imp(B1, A1))) :- !, iff_expand(A, A1), iff_expand(B, B1).
+iff_expand(T, T) :- atomic(T), !.
+iff_expand(at(X), at(X)) :- !.
+iff_expand(T0, T) :- T0 =.. [F|As0], maplist(iff_expand, As0, As), T =.. [F|As].
 
 nkt_parse_lf(Text, Item) :-
     text_chars(Text, Cs),
     tokens(Cs, Toks),
-    (   phrase(item(Item), Toks)
-    ->  true
+    (   phrase(item(Item0), Toks)
+    ->  iff_expand(Item0, Item)
     ;   throw(error(syntax_error(nkt_formula), Text))
     ).
 
@@ -172,6 +191,8 @@ tokens([C|Cs], Ts) :- char_type(C, space), !, tokens(Cs, Ts).
 tokens(['|','-'|Cs], [turn|Ts]) :- !, tokens(Cs, Ts).
 tokens(['⊢'|Cs], [turn|Ts]) :- !, tokens(Cs, Ts).
 tokens(['-','>'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
+tokens(['<','=','>'|Cs], [iff|Ts]) :- !, tokens(Cs, Ts).
+tokens(['↔'|Cs], [iff|Ts]) :- !, tokens(Cs, Ts).
 tokens(['=','>'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
 tokens(['→'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
 tokens(['⊃'|Cs], [imp|Ts]) :- !, tokens(Cs, Ts).
@@ -220,7 +241,11 @@ item(lf(L, F)) --> [id(L), colon], !, form(F).
 % modal language: an unlabeled formula is at the world w
 item(lf(w, F)) --> { modal }, form(F).
 
-form(F) --> disj(A), ( [imp] -> form(B), { F = imp(A, B) } ; { F = A } ).
+% A ↔ B, the weakest connective; as in G4+, it is (A → B) ∧ (B → A)
+% inside a formula (iff_expand/2), and a principal biconditional is
+% proved in its two directions (nkt/3)
+form(F) --> impf(A), ( [iff] -> form(B), { F = iff(A, B) } ; { F = A } ).
+impf(F) --> disj(A), ( [imp] -> impf(B), { F = imp(A, B) } ; { F = A } ).
 
 disj(F) --> conj(A), disj_rest(A, F).
 disj_rest(A, F) --> [or], !, conj(B), { or_f(A, B, AB) }, disj_rest(AB, F).
@@ -2412,10 +2437,29 @@ nkt(S, Opts) :- nkt(S, Opts, _), !.
 %   output(latex) (default): as G4+ -- plain ASCII text, and the proofs
 %   as raw LaTeX under the section headers that SWI-Tinker renders with
 %   Ctrl-M; output(text): Unicode trees and Fitch proofs in the terminal.
-nkt(S, Opts0, result(CM, Proof)) :-
+nkt(S, Opts0, R) :-
+    normalize_opts(Opts0, _, _),
+    nkt_parse_dirs(S, Prems, Cs),
+    (   Cs = [Concl]
+    ->  nkt_run(S, Prems, Concl, Opts0, R)
+    ;   Cs = [C1, C2],
+        format('~n=== ~w~n    biconditional: each direction is proved separately, as in G4+~n', [S]),
+        dir_title(Prems, C1, T1), dir_title(Prems, C2, T2),
+        nkt_run(T1, Prems, C1, Opts0, R1),
+        nkt_run(T2, Prems, C2, Opts0, R2),
+        R = iff(R1, R2)
+    ).
+
+dir_title(Prems, C, T) :-
+    maplist([P, X]>>fmt_item(text, P, X), Prems, Ps),
+    fmt_item(text, C, CS),
+    (   Ps == [] -> T = CS
+    ;   atomic_list_concat(Ps, ', ', PS), format(atom(T), '~w ⊢ ~w', [PS, CS])
+    ).
+
+nkt_run(S, Prems, Concl, Opts0, result(CM, Proof)) :-
     normalize_opts(Opts0, Opts, Frame),
     option(output(Out), Opts, latex),
-    nkt_parse(S, Prems, Concl),
     option(max_worlds(MaxW), Opts, 7),
     (   memberchk(tl, Opts) -> ( Out == text -> TLs = ' + ∧I_TL' ; TLs = ' + &I_TL' ) ; TLs = '' ),
     format('~n=== ~w~n', [S]),
@@ -2587,7 +2631,7 @@ nkm_help :-
     format('Usage:  nkm("formula", System).     nkm("premisses |- conclusion", System).~n'),
     format('        nkm("[](p => q) => ([]p => []q)").       nkm("[]p => p", t).~n'),
     format('        nkm("w : []p, w R v |- v : p", k).~n~n'),
-    format('Syntax: [] or □ (necessarily), <> or ◇ (possibly), ~~ & | => # |-,~n'),
+    format('Syntax: [] or □ (necessarily), <> or ◇ (possibly), ~~ & | => <=> # |-,~n'),
     format('        w : A (A at the world w; w by default), w R v (v is accessible from w)~n~n'),
     format('System  conditions on R~n'),
     format('k       none (default)                  t       reflexive~n'),

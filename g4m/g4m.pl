@@ -24,7 +24,8 @@
         ("The G4i analogue of a G3i sequent calculus", 2022). Minimal
         logic: no ⊥L, ⊥ is an atom.
     classical
-        Negri's G3K (JPL 2005) with multi-succedent sequents.
+        the same calculus with G4+'s rule IP (indirect proof): to prove
+        x : A, assume x : ¬A and prove x : ⊥.
 
     Frame conditions: refl, sym, trans, eucl are Horn, and are a closure
     of the graph G (Simpson's T_H-Cl(G)), consulted by □L and ◇R;
@@ -39,7 +40,7 @@
 */
 
 :- module(g4m, [ g4m/1, g4m/2, g4m/3,
-                 g4m_parse/3, g4m_prove/5, g4m_check/2,
+                 g4m_parse/3, g4m_parse_dirs/3, g4m_prove/5, g4m_check/2,
                  g4m_section/5, g4m_from_nkt/4,
                  g4m_size/2, g4m_latex/2, g4m_text/1 ]).
 
@@ -56,11 +57,30 @@
 % Labelled formula lf(X, A); relational atom r(X, Y).
 
 g4m_parse(Text, Prems, Goal) :-
+    g4m_parse_raw(Text, Ps0, G0),
+    iff_expand(Ps0, Prems), iff_expand(G0, Goal).
+
+% As in G4+, A ↔ B is (A → B) ∧ (B → A) inside a formula, and a principal
+% biconditional is proved in its two directions (g4m/3).
+g4m_parse_dirs(Text, Prems, Goals) :-
+    g4m_parse_raw(Text, Ps0, G0),
+    iff_expand(Ps0, Prems),
+    (   G0 = lf(X, iff(A, B))
+    ->  iff_expand(lf(X, imp(A, B)), G1), iff_expand(lf(X, imp(B, A)), G2), Goals = [G1, G2]
+    ;   iff_expand(G0, G), Goals = [G]
+    ).
+
+g4m_parse_raw(Text, Prems, Goal) :-
     string_chars(Text, Cs),
     tokens(Cs, Ts),
     (   phrase(sequent(Prems, Goal), Ts) -> true
     ;   throw(error(syntax_error(g4m_sequent), Text))
     ).
+
+iff_expand(iff(A, B), and(imp(A1, B1), imp(B1, A1))) :- !, iff_expand(A, A1), iff_expand(B, B1).
+iff_expand(T, T) :- atomic(T), !.
+iff_expand(at(X), at(X)) :- !.
+iff_expand(T0, T) :- T0 =.. [F|As0], maplist(iff_expand, As0, As), T =.. [F|As].
 
 tokens([], []).
 tokens([C|Cs], Ts) :- char_type(C, space), !, tokens(Cs, Ts).
@@ -107,7 +127,7 @@ item(r(X, Y)) --> [id(X), id('R'), id(Y)], !.
 item(lf(X, A)) --> [id(X), colon], !, form(A).
 item(lf(w, A)) --> form(A).
 
-form(F) --> imp_f(A), ( [iff] -> form(B), { F = and(imp(A, B), imp(B, A)) } ; { F = A } ).
+form(F) --> imp_f(A), ( [iff] -> form(B), { F = iff(A, B) } ; { F = A } ).
 imp_f(F) --> or_f(A), ( [imp] -> imp_f(B), { F = imp(A, B) } ; { F = A } ).
 or_f(F) --> and_f(A), or_rest(A, F).
 or_rest(A, F) --> [or], !, and_f(B), or_rest(or(A, B), F).
@@ -256,10 +276,15 @@ ichoice(_, F, G, Gam, Z, H, boxL(X, Y, A), [s(G, Gam1, Z)]) :-
     acc(F, Ls, G, X, Y),
     \+ ord_memberchk(lf(Y, A), Gam), \+ memberchk(b(X, Y, A), H),
     add(Gam, [lf(Y, A)], Gam1).
-ichoice(_, _, G, Gam, Z, _, impImpL, [s(G, GL, lf(X, imp(C, D))), s(G, GR, Z)]) :-
+% L→→ in the form of G4+: Γ, C, D → B ⊢ D and Γ, B ⊢ E
+ichoice(_, _, G, Gam, Z, _, impImpL, [s(G, GL, lf(X, D)), s(G, GR, Z)]) :-
     member(lf(X, imp(imp(C, D), B)), Gam),
-    rep(Gam, lf(X, imp(imp(C, D), B)), [lf(X, imp(D, B))], GL),
+    rep(Gam, lf(X, imp(imp(C, D), B)), [lf(X, C), lf(X, imp(D, B))], GL),
     rep(Gam, lf(X, imp(imp(C, D), B)), [lf(X, B)], GR).
+% IP, classical level only
+ichoice(classical, _, G, Gam, lf(X, A), _, ip, [s(G, Gam1, lf(X, bot))]) :-
+    A \== bot, \+ ord_memberchk(lf(X, imp(A, bot)), Gam),
+    add(Gam, [lf(X, imp(A, bot))], Gam1).
 ichoice(_, _, G, Gam, Z, _, boxImpL(Y), [s(G1, Gam, lf(Y, C)), s(G, GR, Z)]) :-
     member(lf(X, imp(box(C), B)), Gam),
     zlabels(G, Gam, Z, Ls), fresh(Ls, Y),
@@ -277,93 +302,29 @@ ichoice(_, F, G, Gam, Z, _, ser(X, Y), [s(G1, Gam, Z)]) :-
     fresh(Ls, Y), sort([r(X, Y)|G], G1).
 
 % =========================================================================
-% 4. CLASSICAL LEVEL: G3K* (Negri 2005), multi-succedent
+% 4. CLASSICAL LEVEL: G4 + IP, as in G4+
 % =========================================================================
-% cprove(+F, +G, +Gam, +Del, +W, -Proof): W is the number of worlds that
-% may still be created on the branch. All rules are invertible; □L and
-% ◇R are saturated over the closure.
-
-cprove(F, G, Gam, Del, W, P) :- cprove(F, G, Gam, Del, W, [], P).
-
-cprove(F, G, Gam, Del, W, H, n(R, cseq(G, Gam, Del), Ps)) :-
-    (   member(A, Gam), ord_memberchk(A, Del) -> R = ax, Ps = []
-    ;   member(lf(_, bot), Gam) -> R = botL, Ps = []
-    ;   cstep(F, G, Gam, Del, W, H, R, Prems, W1)
-    ->  (   R = boxL(X, Y, A) -> H1 = [b(X, Y, A)|H]
-        ;   R = diaR(X, Y, A) -> H1 = [d(X, Y, A)|H]
-        ;   H1 = H ),
-        cprems(F, Prems, W1, H1, Ps)
-    ).
-
-cprems(_, [], _, _, []).
-cprems(F, [c(G, Gam, Del)|Cs], W, H, [P|Ps]) :-
-    cprove(F, G, Gam, Del, W, H, P),
-    cprems(F, Cs, W, H, Ps).
-
-cstep(_, G, Gam, Del, W, _, andL, [c(G, Gam1, Del)], W) :-
-    member(lf(X, and(A, B)), Gam), !, rep(Gam, lf(X, and(A, B)), [lf(X, A), lf(X, B)], Gam1).
-cstep(_, G, Gam, Del, W, _, orR, [c(G, Gam, Del1)], W) :-
-    member(lf(X, or(A, B)), Del), !, rep(Del, lf(X, or(A, B)), [lf(X, A), lf(X, B)], Del1).
-cstep(_, G, Gam, Del, W, _, impR, [c(G, Gam1, Del1)], W) :-
-    member(lf(X, imp(A, B)), Del), !,
-    add(Gam, [lf(X, A)], Gam1), rep(Del, lf(X, imp(A, B)), [lf(X, B)], Del1).
-cstep(F, G, Gam, Del, W, H, boxL(X, Y, A), [c(G, Gam1, Del)], W) :-
-    member(lf(X, box(A)), Gam),
-    clabels(G, Gam, Del, Ls), acc(F, Ls, G, X, Y),
-    \+ memberchk(b(X, Y, A), H), !,
-    add(Gam, [lf(Y, A)], Gam1).
-cstep(F, G, Gam, Del, W, H, diaR(X, Y, A), [c(G, Gam, Del1)], W) :-
-    member(lf(X, dia(A)), Del),
-    clabels(G, Gam, Del, Ls), acc(F, Ls, G, X, Y),
-    \+ memberchk(d(X, Y, A), H), !,
-    add(Del, [lf(Y, A)], Del1).
-cstep(_, G, Gam, Del, W, _, orL, [c(G, G1, Del), c(G, G2, Del)], W) :-
-    member(lf(X, or(A, B)), Gam), !,
-    rep(Gam, lf(X, or(A, B)), [lf(X, A)], G1), rep(Gam, lf(X, or(A, B)), [lf(X, B)], G2).
-cstep(_, G, Gam, Del, W, _, andR, [c(G, Gam, D1), c(G, Gam, D2)], W) :-
-    member(lf(X, and(A, B)), Del), !,
-    rep(Del, lf(X, and(A, B)), [lf(X, A)], D1), rep(Del, lf(X, and(A, B)), [lf(X, B)], D2).
-cstep(_, G, Gam, Del, W, _, impL, [c(G, G1, D1), c(G, G2, Del)], W) :-
-    member(lf(X, imp(A, B)), Gam), !,
-    ord_del_element(Gam, lf(X, imp(A, B)), G0),
-    G1 = G0, add(Del, [lf(X, A)], D1), add(G0, [lf(X, B)], G2).
-cstep(_, G, Gam, Del, W, _, boxR(Y), [c(G1, Gam, Del1)], W1) :-
-    member(lf(X, box(A)), Del), !, W > 0, W1 is W - 1,
-    clabels(G, Gam, Del, Ls), fresh(Ls, Y), sort([r(X, Y)|G], G1),
-    rep(Del, lf(X, box(A)), [lf(Y, A)], Del1).
-cstep(_, G, Gam, Del, W, _, diaL(Y), [c(G1, Gam1, Del)], W1) :-
-    member(lf(X, dia(A)), Gam), !, W > 0, W1 is W - 1,
-    clabels(G, Gam, Del, Ls), fresh(Ls, Y), sort([r(X, Y)|G], G1),
-    rep(Gam, lf(X, dia(A)), [lf(Y, A)], Gam1).
-cstep(F, G, Gam, Del, W, _, ser(X, Y), [c(G1, Gam, Del)], W1) :-
-    memberchk(ser, F), W > 0,
-    clabels(G, Gam, Del, Ls),
-    member(X, Ls), \+ acc(F, Ls, G, X, _),
-    ( member(lf(X, box(_)), Gam) ; member(lf(X, dia(_)), Del) ), !,
-    W1 is W - 1, fresh(Ls, Y), sort([r(X, Y)|G], G1).
-
-clabels(G, Gam, Del, Ls) :- append(Gam, Del, GD), labels(G, GD, [], Ls).
+% The classical level is the intuitionistic search with one more rule,
+% IP (indirect proof), as in G4+: to prove x : A, assume x : ¬A and prove
+% x : ⊥. Like G4+, IP is not applied to ⊥, nor when x : ¬A is already
+% an assumption.
 
 % =========================================================================
 % 5. DRIVER
 % =========================================================================
 % g4m_prove(+Prems, +Goal, +Opts, -Level, -Proof)
 % Level: minimal, intuitionistic, classical; fails if no proof is found
-% within the bounds (max_budget(N), default 8; max_worlds(N), default 8).
+% within the bound max_budget(N) (default 8) on the non-invertible steps,
+% searched by iterative deepening at each level in turn.
 
 g4m_prove(Prems, Goal, Opts, Level, Proof) :-
     option(system(Sys), Opts, k), frame(Sys, F),
     option(max_budget(MaxB), Opts, 8),
-    option(max_worlds(MaxW), Opts, 8),
     partition([X]>>(X = r(_, _)), Prems, G0, Gam0),
     sort(G0, G), sort(Gam0, Gam),
-    (   member(Level, [minimal, intuitionistic]),
+    (   member(Level, [minimal, intuitionistic, classical]),
         between(0, MaxB, B),
         iprove(Level, F, G, Gam, Goal, B, Proof)
-    ->  true
-    ;   Level = classical,
-        between(0, MaxW, W),
-        cprove(F, G, Gam, [Goal], W, Proof)
     ->  true
     ).
 
@@ -373,10 +334,20 @@ g4m_prove(Prems, Goal, Opts, Level, Proof) :-
 g4m(S) :- g4m(S, k).
 g4m(S, Sys) :- g4m(S, Sys, _), !.
 g4m(S, Sys, R) :-
-    g4m_parse(S, Prems, Goal),
-    format('~n--- G4m Proof for: ~w   (system: ~w)~n', [S, Sys]),
-    format('-----------------------------------------------------------~n'),
-    g4m_section(Prems, Goal, Sys, latex, R).
+    g4m_parse_dirs(S, Prems, Goals),
+    (   Goals = [Goal]
+    ->  format('~n--- G4m Proof for: ~w   (system: ~w)~n', [S, Sys]),
+        format('-----------------------------------------------------------~n'),
+        g4m_section(Prems, Goal, Sys, latex, R)
+    ;   format('~n--- G4m Proofs for: ~w   (system: ~w)~n', [S, Sys]),
+        format('    biconditional: each direction is proved separately, as in G4+~n'),
+        findall(R1, ( nth1(I, Goals, G1),
+                      fmt_lf(text, G1, T1),
+                      format('~n--- Direction ~w: ~w~n', [I, T1]),
+                      format('-----------------------------------------------------------~n'),
+                      g4m_section(Prems, G1, Sys, latex, R1) ), Rs),
+        R = iff(Rs)
+    ).
 
 % g4m_section(+Prems, +Goal, +System, +Mode, -Result): Mode is latex
 % (bussproofs) or text (indented, conclusion first). Called by nkm.
@@ -453,9 +424,9 @@ ok(orImpL, _, seq(G, Gam, Z), [seq(G, Gam1, Z)]) :-
     select(lf(X, imp(or(C, D), B)), Gam, R), sort([lf(X, imp(C, B)), lf(X, imp(D, B))|R], Gam1).
 ok(botImpL, _, seq(G, Gam, Z), [seq(G, Gam1, Z)]) :-
     select(lf(_, imp(bot, _)), Gam, Gam1).
-ok(impImpL, _, seq(G, Gam, Z), [seq(G, GL, lf(X, imp(C, D))), seq(G, GR, Z)]) :-
+ok(impImpL, _, seq(G, Gam, Z), [seq(G, GL, lf(X, D)), seq(G, GR, Z)]) :-
     select(lf(X, imp(imp(C, D), B)), Gam, R),
-    sort([lf(X, imp(D, B))|R], GL), sort([lf(X, B)|R], GR).
+    sort([lf(X, C), lf(X, imp(D, B))|R], GL), sort([lf(X, B)|R], GR).
 ok(boxImpL(Y), _, seq(G, Gam, Z), [seq(G1, Gam, lf(Y, C)), seq(G, GR, Z)]) :-
     select(lf(X, imp(box(C), B)), Gam, R), kl(G, Gam, Z, Ls), fresh_in(Y, Ls),
     sort([r(X, Y)|G], G1), sort([lf(X, B)|R], GR).
@@ -478,36 +449,9 @@ ok(boxL(X, Y, A), F, seq(G, Gam, Z), [seq(G, Gam1, Z)]) :-
     sort([lf(Y, A)|Gam], Gam1).
 ok(ser(X, Y), F, seq(G, Gam, Z), [seq(G1, Gam, Z)]) :-
     memberchk(ser, F), kl(G, Gam, Z, Ls), fresh_in(Y, Ls), sort([r(X, Y)|G], G1).
-% classical (G3K*)
-ok(ax, _, cseq(_, Gam, Del), []) :- member(A, Gam), memberchk(A, Del), !.
-ok(botL, _, cseq(_, Gam, _), []) :- memberchk(lf(_, bot), Gam).
-ok(andL, _, cseq(G, Gam, Del), [cseq(G, Gam1, Del)]) :-
-    select(lf(X, and(A, B)), Gam, R), sort([lf(X, A), lf(X, B)|R], Gam1).
-ok(orR, _, cseq(G, Gam, Del), [cseq(G, Gam, Del1)]) :-
-    select(lf(X, or(A, B)), Del, R), sort([lf(X, A), lf(X, B)|R], Del1).
-ok(impR, _, cseq(G, Gam, Del), [cseq(G, Gam1, Del1)]) :-
-    select(lf(X, imp(A, B)), Del, R), sort([lf(X, A)|Gam], Gam1), sort([lf(X, B)|R], Del1).
-ok(orL, _, cseq(G, Gam, Del), [cseq(G, G1, Del), cseq(G, G2, Del)]) :-
-    select(lf(X, or(A, B)), Gam, R), sort([lf(X, A)|R], G1), sort([lf(X, B)|R], G2).
-ok(andR, _, cseq(G, Gam, Del), [cseq(G, Gam, D1), cseq(G, Gam, D2)]) :-
-    select(lf(X, and(A, B)), Del, R), sort([lf(X, A)|R], D1), sort([lf(X, B)|R], D2).
-ok(impL, _, cseq(G, Gam, Del), [cseq(G, G1, D1), cseq(G, G2, Del)]) :-
-    select(lf(X, imp(A, B)), Gam, R), G1 = R, sort([lf(X, A)|Del], D1), sort([lf(X, B)|R], G2).
-ok(boxL(X, Y, A), F, cseq(G, Gam, Del), [cseq(G, Gam1, Del)]) :-
-    memberchk(lf(X, box(A)), Gam), append(Gam, Del, GD), kl(G, GD, lf(X, bot), Ls),
-    kacc(F, Ls, G, X, Y), sort([lf(Y, A)|Gam], Gam1).
-ok(diaR(X, Y, A), F, cseq(G, Gam, Del), [cseq(G, Gam, Del1)]) :-
-    memberchk(lf(X, dia(A)), Del), append(Gam, Del, GD), kl(G, GD, lf(X, bot), Ls),
-    kacc(F, Ls, G, X, Y), sort([lf(Y, A)|Del], Del1).
-ok(boxR(Y), _, cseq(G, Gam, Del), [cseq(G1, Gam, Del1)]) :-
-    select(lf(X, box(A)), Del, R), append(Gam, Del, GD), kl(G, GD, lf(X, bot), Ls),
-    fresh_in(Y, Ls), sort([r(X, Y)|G], G1), sort([lf(Y, A)|R], Del1).
-ok(diaL(Y), _, cseq(G, Gam, Del), [cseq(G1, Gam1, Del)]) :-
-    select(lf(X, dia(A)), Gam, R), append(Gam, Del, GD), kl(G, GD, lf(X, bot), Ls),
-    fresh_in(Y, Ls), sort([r(X, Y)|G], G1), sort([lf(Y, A)|R], Gam1).
-ok(ser(X, Y), F, cseq(G, Gam, Del), [cseq(G1, Gam, Del)]) :-
-    memberchk(ser, F), append(Gam, Del, GD), kl(G, GD, lf(X, bot), Ls),
-    fresh_in(Y, Ls), sort([r(X, Y)|G], G1).
+ok(ip, _, seq(G, Gam, lf(X, A)), [seq(G, Gam1, lf(X, bot))]) :-
+    A \== bot, \+ memberchk(lf(X, imp(A, bot)), Gam),
+    sort([lf(X, imp(A, bot))|Gam], Gam1).
 
 % =========================================================================
 % 7. OUTPUT
@@ -526,7 +470,6 @@ sym(text, box, '□').     sym(latex, box, '\\Box ').
 sym(text, dia, '◇').     sym(latex, dia, '\\Diamond ').
 sym(text, rel, ' R ').   sym(latex, rel, ' \\mathrel{R} ').
 sym(text, turn, ' ⊢ ').  sym(latex, turn, ' \\vdash ').
-sym(text, cturn, ' ⊢ '). sym(latex, cturn, ' \\vdash ').
 
 % precedence: 1 = →, 2 = ∨, 3 = ∧, 4 = unary (as nkt)
 fmt(M, F, S) :- fmt(M, F, 0, S).
@@ -551,12 +494,9 @@ fmt_lf(M, lf(X, A), S) :- lab(M, X, SX), fmt(M, A, SA), format(atom(S), '~w : ~w
 fmt_r(M, r(X, Y), S) :- lab(M, X, SX), lab(M, Y, SY), sym(M, rel, R), format(atom(S), '~w~w~w', [SX, R, SY]).
 
 % G ; Gamma |- z : C  (the relational part first, omitted when empty)
-fmt_seq(M, seq(G, Gam, Z), S) :- !,
+fmt_seq(M, seq(G, Gam, Z), S) :-
     side(M, G, Gam, L), fmt_lf(M, Z, SZ), sym(M, turn, T),
     format(atom(S), '~w~w~w', [L, T, SZ]).
-fmt_seq(M, cseq(G, Gam, Del), S) :-
-    side(M, G, Gam, L), maplist(fmt_lf(M), Del, Ds), atomic_list_concat(Ds, ', ', DS),
-    sym(M, cturn, T), format(atom(S), '~w~w~w', [L, T, DS]).
 
 side(M, G, Gam, L) :-
     maplist(fmt_r(M), G, Rs), maplist(fmt_lf(M), Gam, Fs),
@@ -581,12 +521,10 @@ annotate(F, n(R, S, Ps), n(R1, S, Ps1)) :-
     ).
 
 used_rel(boxL(X, Y, _), _, X, Y).
-used_rel(diaR(X, Y, _), _, X, Y).
 used_rel(diaR(Y), seq(_, _, lf(X, _)), X, Y).
 used_rel(diaImpL(Y), seq(_, Gam, _), X, Y) :- member(lf(X, imp(dia(_), _)), Gam), !.
 
 seq_graph(seq(G, Gam, Z), G, Ls) :- kl(G, Gam, Z, Ls).
-seq_graph(cseq(G, Gam, Del), G, Ls) :- append(Gam, Del, GD), kl(G, GD, lf(w, bot), Ls).
 
 why(F, Ls, G, X, Y, Why) :-
     include([C]>>memberchk(C, [refl, sym, trans, eucl]), F, Hs),
@@ -613,11 +551,9 @@ rn(andImpL, 'L∧→',  'L\\land\\to').
 rn(orImpL,  'L∨→',  'L\\lor\\to').
 rn(botImpL, 'L⊥→',  'L\\bot\\to').
 rn(impImpL, 'L→→',  'L\\to\\to').
-rn(impL,    'L→',   'L\\to').
 rn(andR,    'R∧',   'R\\land').
 rn(orR1,    'R∨',   'R\\lor').
 rn(orR2,    'R∨',   'R\\lor').
-rn(orR,     'R∨',   'R\\lor').
 rn(impR,    'R→',   'R\\to').
 rn(boxL,    'L□',   'L\\Box').
 rn(boxR,    'R□',   'R\\Box').
@@ -626,6 +562,7 @@ rn(diaR,    'R◇',   'R\\Diamond').
 rn(boxImpL, 'L□→',  'L\\Box\\to').
 rn(diaImpL, 'L◇→',  'L\\Diamond\\to').
 rn(ser,     'ser',  '\\mathrm{ser}').
+rn(ip,      'IP',   'IP').
 
 % text: the proof as an indented list, conclusion first
 g4m_text(P) :- g4m_text(P, 1).

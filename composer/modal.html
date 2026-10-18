@@ -21,6 +21,7 @@
     <button type="button" data-s=" ∧ " title="conjunction (&amp;)">∧</button>
     <button type="button" data-s=" ∨ " title="disjunction (|)">∨</button>
     <button type="button" data-s=" → " title="conditional (=&gt;)">→</button>
+    <button type="button" data-s=" ↔ " title="biconditional (&lt;=&gt;): a principal one is proved in both directions">↔</button>
     <button type="button" data-s="⊥" title="falsum (#)">⊥</button>
     <button type="button" data-s=" ⊢ " title="turnstile (|-)">⊢</button>
     <button type="button" data-s=" : " title="v : A: A is true at the world v">:</button>
@@ -28,7 +29,7 @@
   </div>
   <input id="seq" type="text" spellcheck="false" autocomplete="off"
          value="□p → □□p">
-  <div class="hint">A formula, or premisses separated by commas, then ⊢ and a conclusion. A formula without a label is at the world w; write <code>v : p</code> and <code>w R v</code> for other worlds. ASCII also works: <code>[] &lt;&gt; ~ &amp; | =&gt; # |-</code>.</div>
+  <div class="hint">A formula, or premisses separated by commas, then ⊢ and a conclusion. A formula without a label is at the world w; write <code>v : p</code> and <code>w R v</code> for other worlds. ASCII also works: <code>[] &lt;&gt; ~ &amp; | =&gt; &lt;=&gt; # |-</code>. As in G4+, a principal biconditional A ↔ B is proved in its two directions.</div>
 
   <label class="title">System</label>
   <div class="choices" id="systems">
@@ -70,7 +71,7 @@
 </div>
 
 <h2>How to read the answer</h2>
-<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland, with worlds as labels). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, G4m gives a proof in its labelled sequent calculus, in the layout of G4+, and names the weakest logic in which the formula is valid: minimal, intuitionistic or classical. G4m is Dyckhoff's contraction-free G4 at each world, with the modal rules of Simpson's labelled calculus and the frame conditions as a closure of the accessibility relation; at the classical level, Negri's G3K. Then nkm searches for a derivation in labeled natural deduction and checks it: the rules □I, □E, ◇I, ◇E, and for the frame conditions the relational rules refl, sym, trans, eucl and ser, which discharge relational assumptions. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
+<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland, with worlds as labels). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, G4m gives a proof in its labelled sequent calculus, in the layout of G4+, and names the weakest logic in which the formula is valid: minimal, intuitionistic or classical. G4m is Dyckhoff's contraction-free G4 at each world, with the modal rules of Simpson's labelled calculus and the frame conditions as a closure of the accessibility relation; at the classical level, as in G4+, the rule IP (indirect proof). Then nkm searches for a derivation in labeled natural deduction and checks it: the rules □I, □E, ◇I, ◇E, and for the frame conditions the relational rules refl, sym, trans, eucl and ser, which discharge relational assumptions. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
 <p>The Fitch proof follows Fitch's <i>Symbolic Logic</i> (1952, §§ 11–12), with the worlds kept as labels: □ in the margin marks a strict subproof, whose flag is its world, and the relation to that world is implicit. <b>R□</b> reiterates □A into the strict subproof as A (K); <b>R4</b> reiterates □A as □A (transitivity: Fitch's own system, S4); <b>□E</b> gives A from □A at the same world (reflexivity: Fitch's nec elim), and <b>◇I</b> gives ◇A from A there (pos int); <b>◇E</b> is Fitch's pos elim, which gives ◇C from ◇A and a strict subproof from A to C. Fitch's system stops at S4: for symmetry and euclideanity (B, K5, S5) the relational subproofs stay, with explicit lines w R v. The tree-style derivation is the labelled one of Simpson and Viganò; check “labelled Fitch proof” to write the relations as lines in the Fitch proof as well.</p>
 <table>
 <tr><th>system</th><th>conditions on R</th><th>characteristic axiom</th></tr>

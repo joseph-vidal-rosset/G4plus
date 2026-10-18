@@ -7,7 +7,7 @@ natural deduction, countermodel trees, model checker). Both read the same
 queries. Run: =cd g4m && swipl -g run -t halt compare.pl= (and
 =compare_hard.pl=).
 
-* Results (nkt 0.16.0)
+* Results (nkt 0.17.2)
 
 57 cases (41 ordinary, 16 harder): the verdicts agree in every case
 (nkm proof <-> g4m proof; nkm countermodel <-> g4m no proof). Every g4m
@@ -17,63 +17,63 @@ the nkm derivation; seq = nodes of the g4m sequent proof; times in ms
 
 #+begin_example
 formula                         sys    nkm          ND    ms       g4m            seq   ms
-□(p → q) → (□p → □q)            k      proof        6     12.8     minimal        7     0.5
-□(p → q) → (◇p → ◇q)            k      proof        6     1.0      minimal        7     0.3
-□(p ∧ q) → □p ∧ □q              k      proof        8     0.8      minimal        10    0.3
-□p ∧ □q → □(p ∧ q)              k      proof        7     0.7      minimal        8     0.2
+□(p → q) → (□p → □q)            k      proof        6     13.4     minimal        7     0.5
+□(p → q) → (◇p → ◇q)            k      proof        6     0.9      minimal        7     0.2
+□(p ∧ q) → □p ∧ □q              k      proof        8     0.8      minimal        10    0.2
+□p ∧ □q → □(p ∧ q)              k      proof        7     0.6      minimal        8     0.2
 ◇(p ∨ q) → ◇p ∨ ◇q              k      proof        7     0.9      minimal        9     0.2
 ◇p ∨ ◇q → ◇(p ∨ q)              k      proof        8     1.0      minimal        10    0.3
-□p ∧ ◇q → ◇(p ∧ q)              k      proof        7     0.9      minimal        8     0.2
-□p → ¬◇¬p                       k      proof        6     0.6      intuitionistic 6     0.5
-¬◇¬p → □p                       k      proof        5     0.6      classical      7     1.6
-◇p → ¬□¬p                       k      proof        6     0.7      intuitionistic 6     0.5
-¬□¬p → ◇p                       k      proof        8     1.1      classical      7     2.1
+□p ∧ ◇q → ◇(p ∧ q)              k      proof        7     0.8      minimal        8     0.2
+□p → ¬◇¬p                       k      proof        6     0.7      intuitionistic 6     0.5
+¬◇¬p → □p                       k      proof        5     0.7      classical      6     1.8
+◇p → ¬□¬p                       k      proof        6     0.8      intuitionistic 6     0.5
+¬□¬p → ◇p                       k      proof        8     1.1      classical      8     2.4
 ◇⊥ → ⊥                          k      proof        3     0.3      intuitionistic 3     0.2
-□p → p                          t      proof        3     0.3      minimal        3     0.1
+□p → p                          t      proof        3     0.4      minimal        3     0.1
 p → ◇p                          t      proof        3     0.4      minimal        3     0.1
-□p → ◇p                         d      proof        4     0.6      minimal        5     0.2
-◇(p → p)                        d      proof        3     0.5      minimal        4     0.1
+□p → ◇p                         d      proof        4     0.7      minimal        5     0.2
+◇(p → p)                        d      proof        3     0.6      minimal        4     0.1
 p → □◇p                         b      proof        4     0.9      minimal        4     0.1
-◇□p → p                         b      proof        4     0.6      minimal        4     0.2
-□p → □□p                        k4     proof        5     0.7      minimal        5     0.1
+◇□p → p                         b      proof        4     0.7      minimal        4     0.1
+□p → □□p                        k4     proof        5     0.8      minimal        5     0.2
 ◇◇p → ◇p                        k4     proof        5     0.8      minimal        5     0.1
 □p → □□p                        s4     proof        5     1.0      minimal        5     0.2
-□◇□◇p → □◇p                     s4     proof        9     10.0     minimal        8     1.5
-◇p → □◇p                        k5     proof        5     1.3      minimal        5     0.2
-◇□p → □p                        k5     proof        5     1.1      minimal        5     0.2
-◇p → □◇p                        s5     proof        6     1.9      minimal        5     0.3
-◇□p → □p                        s5     proof        6     2.4      minimal        5     0.5
-□p → ◇p                         kd45   proof        4     0.9      minimal        5     0.3
-□p → □□p                        kd45   proof        5     0.7      minimal        5     0.2
-□(□p → p)                       s4     proof        4     0.4      minimal        4     0.1
-□(p ∨ ¬p)                       k      proof        7     0.8      classical      4     0.3
+□◇□◇p → □◇p                     s4     proof        9     11.4     minimal        8     1.6
+◇p → □◇p                        k5     proof        5     1.2      minimal        5     0.2
+◇□p → □p                        k5     proof        5     1.2      minimal        5     0.2
+◇p → □◇p                        s5     proof        6     1.6      minimal        5     0.3
+◇□p → □p                        s5     proof        6     1.8      minimal        5     0.3
+□p → ◇p                         kd45   proof        4     0.7      minimal        5     0.3
+□p → □□p                        kd45   proof        5     0.9      minimal        5     0.2
+□(□p → p)                       s4     proof        4     0.5      minimal        4     0.1
+□(p ∨ ¬p)                       k      proof        7     1.2      classical      7     0.5
 w : □p, w R v ⊢ v : p           k      proof        1     0.1      minimal        2     0.1
-□p ⊢ ◇p                         d      proof        3     0.5      minimal        4     0.2
-□p → p                          k      countermodel -     0.1      none           -     0.3
-□p → ◇p                         k      countermodel -     0.1      none           -     0.4
-p → □◇p                         t      countermodel -     0.2      none           -     0.6
-□p → □□p                        t      countermodel -     0.3      none           -     1.9
-◇p → □◇p                        s4     countermodel -     0.3      none           -     1.0
-◇□p → □p                        s4     countermodel -     0.4      none           -     1.3
-□(p ∨ q) → □p ∨ □q              k      countermodel -     0.4      none           -     1.9
-□◇p → ◇□p                       s4     countermodel -     0.3      none           -     436.8
-□p → p                          kd45   countermodel -     0.3      none           -     1.9
-□□□(p → q) → (□□□p → □□□q)      k      proof        12    18.4     minimal        13    4.2
-□p ∨ □q → □(□p ∨ □q)            s4     proof        11    3.8      minimal        12    0.5
-□(p → q) ∧ □(q → r) → □(p → r)  k      proof        9     1.1      minimal        9     0.3
-◇◇◇p → ◇p                       s4     proof        7     2.5      minimal        6     0.3
-□p → □□□□p                      s4     proof        9     10.0     minimal        7     0.4
-□(□p → q) ∨ □(□q → p)           s4     countermodel -     0.9      none           -     2.5
-□(□p → q) ∨ □(□q → p)           s5     proof        13    70.7     classical      9     4.9
-◇□◇p → ◇p                       s5     proof        4     1.0      minimal        4     0.2
-◇p ∧ ◇q → ◇(p ∧ q)              s5     countermodel -     0.6      none           -     5.1
-□(◇p → □◇p)                     s5     proof        7     3.5      minimal        6     0.5
-◇□(p ∨ q) → □◇p ∨ ◇q            s5     proof        12    54.0     minimal        11    3.0
-¬□⊥                             d      proof        4     0.5      intuitionistic 4     3.5
-□(p → □p) → (◇p → □p)           s5     proof        14    9.6      minimal        8     0.7
+□p ⊢ ◇p                         d      proof        3     0.6      minimal        4     0.2
+□p → p                          k      countermodel -     0.1      none           -     0.4
+□p → ◇p                         k      countermodel -     0.1      none           -     0.7
+p → □◇p                         t      countermodel -     0.2      none           -     2.3
+□p → □□p                        t      countermodel -     0.4      none           -     4.1
+◇p → □◇p                        s4     countermodel -     0.3      none           -     3.2
+◇□p → □p                        s4     countermodel -     0.3      none           -     2.3
+□(p ∨ q) → □p ∨ □q              k      countermodel -     0.5      none           -     412.7
+□◇p → ◇□p                       s4     countermodel -     0.4      none           -     26191.6
+□p → p                          kd45   countermodel -     0.3      none           -     2.6
+□□□(p → q) → (□□□p → □□□q)      k      proof        12    10.9     minimal        13    2.5
+□p ∨ □q → □(□p ∨ □q)            s4     proof        11    2.3      minimal        12    0.3
+□(p → q) ∧ □(q → r) → □(p → r)  k      proof        9     0.6      minimal        9     0.2
+◇◇◇p → ◇p                       s4     proof        7     1.5      minimal        6     0.2
+□p → □□□□p                      s4     proof        9     5.8      minimal        7     0.3
+□(□p → q) ∨ □(□q → p)           s4     countermodel -     0.5      none           -     780.8
+□(□p → q) ∨ □(□q → p)           s5     proof        13    47.2     classical      10    4.4
+◇□◇p → ◇p                       s5     proof        4     0.7      minimal        4     0.2
+◇p ∧ ◇q → ◇(p ∧ q)              s5     countermodel -     0.4      none           -     416.2
+□(◇p → □◇p)                     s5     proof        7     2.8      minimal        6     0.4
+◇□(p ∨ q) → □◇p ∨ ◇q            s5     proof        12    45.4     minimal        11    2.7
+¬□⊥                             d      proof        4     0.5      intuitionistic 4     3.2
+□(p → □p) → (◇p → □p)           s5     proof        14    7.9      minimal        8     0.5
 (□(p → q) ∧ ◇(p ∧ r)) → ◇(q ∧ r)k      proof        10    1.2      minimal        10    0.3
-□□p → □p                        t      proof        5     0.5      minimal        5     0.2
-◇□p → □◇p                       s4     countermodel -     0.6      none           -     3.3
+□□p → □p                        t      proof        5     0.4      minimal        5     0.1
+◇□p → □◇p                       s4     countermodel -     0.5      none           -     12.9
 #+end_example
 
 * Where g4m departs from nkm
@@ -100,7 +100,7 @@ p → □◇p                         t      countermodel -     0.2      none   
 5. *Output.* g4m: sequent proofs (text; bussproofs as in G4+); no
    natural deduction, no Fitch.
 6. *Speed.* On theorems g4m is faster in 42 of the 45 cases (at most
-   5 ms; nkm up to 71 ms, □(□p → q) ∨ □(□q → p) in S5, and 1162 ms for
+   5 ms; nkm up to 47 ms, □(□p → q) ∨ □(□q → p) in S5, and 1162 ms for
    ◇□(p ∨ q) → □◇p ∨ ◇q before ∨ was primitive). It is slower on the
    three theorems that need a stronger level (¬◇¬p → □p, ¬□¬p → ◇p,
    ¬□⊥): it tries minimal logic first. On the 12 non-theorems it is

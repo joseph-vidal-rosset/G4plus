@@ -2,7 +2,8 @@
 #+AUTHOR: Joseph Vidal-Rosset
 #+DATE: 2026-10-18
 
-Status: proposal, nothing implemented. Written before any code, to fix
+Status: implemented as G4m (=g4m/g4m.pl=, nkt 0.17.x); the classical
+level was changed in 0.17.2 from Negri's G3K to G4 + IP, as in G4+. Written before any code, to fix
 the calculus, its termination, and what remains to be proved.
 
 * 1. The question
@@ -135,7 +136,7 @@ three levels of G4+ are kept:
 |-------+------+----------------------|
 | minimal | G4ip without ⊥L, at each label | Simpson's □L □R ◇L ◇R, closure |
 | intuitionistic | G4ip, at each label | the same |
-| classical | G3cp, labelled (no loop: G4 unnecessary) | Negri's G3K* |
+| classical | G4ip + IP (indirect proof), as G4+ | the same |
 
 ** 4.2 Rules at the minimal and intuitionistic levels
 
@@ -220,7 +221,8 @@ conditions, as in nkt.
 2. Scope of a first version: K, D, T, B (decidable in all three levels),
    then S4 and S5 with the loop check.
 3. Whether the classical level should be G3K* (Negri) or G4+'s own way
-   to classical logic, for uniformity with G4+.
+   to classical logic, for uniformity with G4+. Decided (0.17.2): G4+'s
+   way, the rule IP — G3K's L→ is not a rule of G4 (Joseph).
 
 * References
 

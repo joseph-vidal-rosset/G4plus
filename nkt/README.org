@@ -201,8 +201,10 @@ weakest logic in which the formula is valid (minimal, intuitionistic,
 classical), the SZS status, and the "Sequent Calculus Proof" in
 bussproofs, which SWI-Tinker renders with Ctrl-M. G4m is Dyckhoff's G4
 at each world, with the modal rules of Simpson's labelled calculus, the
-frame conditions as a closure of the accessibility relation, and Negri's
-G3K at the classical level; its proofs are checked by its own checker.
+frame conditions as a closure of the accessibility relation; at the
+classical level it adds G4+'s rule IP (indirect proof: to prove x : A,
+assume x : ¬A and prove x : ⊥), and stays in G4. Its proofs are checked
+by its own checker.
 When L□, R◇ or L◇→ uses a relation that is not in the sequent but in
 its closure, the rule is shown with the frame conditions that give it:
 L□ (trans) in the proof of 4 in S4, R◇ (sym) in that of B. =sequent(false)=
@@ -328,6 +330,14 @@ when that file exists (=private/= is not under version control), else in
 
 * Changelog
 
+- 0.17.3 (2026-10-18) — the biconditional, as in G4+: ↔ and =<=>= are
+  read by nkt, nkm and G4m; inside a formula A ↔ B is (A → B) ∧ (B → A);
+  a principal biconditional is proved in its two directions, each with
+  its own report (and, in G4m, its own logic). ↔ buttons in the modal
+  and temporal query builders.
+- 0.17.2 (2026-10-18) — G4m's classical level is G4 with G4+'s rule IP,
+  as in G4+, instead of Negri's G3K (whose L→ is not a rule of G4); L→→
+  in the form of G4+ (premisses Γ, C, D → B ⊢ D and Γ, B ⊢ E).
 - 0.17.1 (2026-10-18) — in a G4m proof, a relation taken from the
   closure is shown in the rule: L□ (trans), R◇ (sym). The three query
   builders have the same navigation line, in the order of the banner;

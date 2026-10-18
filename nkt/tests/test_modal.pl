@@ -128,6 +128,23 @@ test(rule_names_spaced) :-
              \+ sub_atom(N1, _, _, _, 'BoxE'), \+ sub_atom(N1, _, _, _, 'DiamondE'),
              \+ sub_atom(N1, _, _, _, 'DiamondI') )).
 
+% A ↔ B: (A → B) ∧ (B → A) inside a formula; a principal biconditional is
+% proved in its two directions, as in G4+
+test(iff_inside, [true(C == lf(w, imp(g(and(imp(at(p), at(q)), imp(at(q), at(p)))),
+                                     and(imp(g(at(p)), g(at(q))), imp(g(at(q)), g(at(p)))))))]) :-
+    nkt:with_lang(modal, nkt_parse("[](p <=> q) => ([]p <=> []q)", [], C)).
+test(iff_directions, [true(Cs == [lf(w, imp(g(at(p)), imp(f(imp(at(p), bot)), bot))),
+                                  lf(w, imp(imp(f(imp(at(p), bot)), bot), g(at(p))))])]) :-
+    nkt:with_lang(modal, nkt:nkt_parse_dirs("□p ↔ ¬◇¬p", [], Cs)).
+test(iff_both_proved) :-
+    with_output_to(string(Out), nkm("□p ↔ ¬◇¬p", [k, tree(false), fitch(false)])),
+    once(sub_string(Out, _, _, _, "biconditional: each direction")),
+    once(sub_string(Out, _, _, _, "--- Intuitionistic logic ---")),
+    once(sub_string(Out, _, _, _, "--- Classical logic ---")).
+test(iff_temporal) :-
+    with_output_to(string(Out), nkt("⊢ x : GQ ↔ ¬F¬Q", [kt, tree(false), fitch(false)])),
+    aggregate_all(count, sub_string(Out, _, _, _, "Proof found and checked"), 2).
+
 % the temporal language is unchanged after a modal query
 test(back_to_temporal) :-
     with_output_to(string(_), nkm("□p → p", t)),

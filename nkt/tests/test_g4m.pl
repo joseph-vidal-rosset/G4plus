@@ -73,6 +73,11 @@ test(closure_shown_latex) :-
     with_output_to(string(Out), g4m:g4m_section(Ps, G, s5, latex, _)),
     once(sub_string(Out, _, _, _, "R\\Diamond_{\\mathrm{sym, trans}}")).
 
+% a principal biconditional: two directions, each with its own logic
+test(iff_directions, [true(Ls == [intuitionistic, classical])]) :-
+    g4m_parse_dirs("□p <=> ¬◇¬p", Ps, Gs),
+    findall(L, ( member(G, Gs), g4m_prove(Ps, G, [system(k)], L, _) ), Ls).
+
 % nkm shows the G4m proof (in G4+'s layout), unless sequent(false)
 test(nkm_shows_g4m) :-
     with_output_to(string(Out), nkm("□p → □□p", [s4, tree(false)])),
