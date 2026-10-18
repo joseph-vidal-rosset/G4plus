@@ -145,8 +145,8 @@ test(iff_both_proved) :-
 % directions in each section: both natural deductions after both G4m proofs
 test(iff_grouped_by_style) :-
     with_output_to(string(Out), nkm("□p ↔ ¬◇¬p", [k])),
-    sub_string(Out, B1, _, _, "--- Natural Deduction (tree style) ---"),
-    sub_string(Out, B2, _, _, "--- Natural Deduction (flag style) ---"), B1 < B2,
+    once(sub_string(Out, B1, _, _, "--- Natural Deduction (tree style) ---")),
+    once(sub_string(Out, B2, _, _, "--- Natural Deduction (flag style) ---")), B1 < B2,
     aggregate_all(count, ( sub_string(Out, B, _, _, "--- Sequent Calculus Proof ---"), B < B1 ), 2),
     aggregate_all(count, ( sub_string(Out, B, _, _, "\\begin{prooftree}"), B > B1, B < B2 ), 2),
     aggregate_all(count, ( sub_string(Out, B, _, _, "\\begin{fitch}"), B > B2 ), 2).

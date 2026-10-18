@@ -330,6 +330,8 @@ when that file exists (=private/= is not under version control), else in
 
 * Changelog
 
+- 0.17.4 (2026-10-18) — the owl of SWI-Tinker's banner, top right of the
+  three query builders, links back to the blog.
 - 0.17.3 (2026-10-18) — the biconditional, as in G4+: ↔ and =<=>= are
   read by nkt, nkm and G4m; inside a formula A ↔ B is (A → B) ∧ (B → A);
   a principal biconditional is proved in its two directions, each with

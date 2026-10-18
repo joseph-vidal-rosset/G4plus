@@ -36,5 +36,9 @@ code { font-family: "DejaVu Sans Mono", Menlo, Consolas, monospace; font-size: .
 footer { margin-top: 2em; color: var(--muted); font-size: .88em; border-top: 1px solid var(--line); padding-top: .6em; }
 a { color: var(--accent); }
 nav.builders { font-size: .9em; color: var(--muted); margin: 0 0 1em; }
+/* the owl of SWI-Tinker's banner: back to the blog */
+a.home { position: absolute; top: 14px; right: 16px; line-height: 0; }
+a.home img { width: 40px; height: 40px; display: block; }
+@media (max-width: 960px) { nav.builders { padding-right: 52px; } }
 nav.builders b { color: var(--ink); font-weight: normal; }
 .warn { color: #a33; font-size: .9em; min-height: 1.2em; }

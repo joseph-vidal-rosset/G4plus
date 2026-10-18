@@ -114,7 +114,7 @@
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
 
-nkt_version('0.17.3').
+nkt_version('0.17.4').
 
 % =========================================================================
 % 1. FORMULAS
