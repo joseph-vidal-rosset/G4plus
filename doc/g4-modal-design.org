@@ -1,0 +1,243 @@
+#+TITLE: A modal G4+: design note
+#+AUTHOR: Joseph Vidal-Rosset
+#+DATE: 2026-10-18
+
+Status: implemented as G4m (=g4m/g4m.pl=, nkt 0.17.x); the classical
+level was changed in 0.17.2 from Negri's G3K to G4 + IP, as in G4+. Written before any code, to fix
+the calculus, its termination, and what remains to be proved.
+
+* 1. The question
+
+G4+ proves first-order formulas in Dyckhoff's contraction-free calculus
+(G4ip extended to quantifiers) at three levels: minimal, intuitionistic,
+classical. nkm proves modal formulas in labelled natural deduction. The
+question: a sequent calculus for modal logic that belongs to the G4
+family, rather than a native G3K beside G4+.
+
+* 2. What the test of 2026-10-17 showed
+
+Standard translation of the characteristic axioms, frame conditions as
+universal premisses, given to G4+ 1.4 (a copy; the iteration bound left
+at 4 in the real file):
+
+| formula | G4+ (bound 4) | bounds 5, 6, 8 |
+|---------+---------------+----------------|
+| T with ∀x Rxx | minimal | — |
+| 4 with transitivity | Failed to prove | Undetermined (10^6 inferences) |
+| 5 with euclideanity | Failed to prove | Undetermined (10^6 inferences) |
+
+4 and 5 are valid in minimal logic under the translation (nkm proves
+them without any classical rule). The failure comes from the frame
+condition as a universal formula with three variables: ∀L must guess
+the instances. This is a search problem, not a logical one, and it has
+a known cure (section 4.3): frame conditions are not formulas in the
+sequent but rules, or a closure, on relational atoms.
+
+* 3. What the literature gives
+
+** 3.1 Unlabelled G4 for intuitionistic modal logic (Iemhoff)
+
+Iemhoff, "The G4i analogue of a G3i sequent calculus" (Studia Logica
+110, 2022): for any extension G3iX of G3ip by (nonflat) modal rules R,
+G4iX is G4ip plus R plus, for each right modal rule R with premisses
+S1 ... Sn and conclusion Γ ⇒ □φ, the rule
+
+#+begin_example
+  S1 ... Sn    Γ, ψ ⇒ Δ
+  ---------------------- R→
+     Γ, □φ → ψ ⇒ Δ
+#+end_example
+
+G3iX and G4iX are equivalent when G3iX is closed under the structural
+rules and G4iX is terminating (Theorem 3.4). Termination in Dyckhoff's
+order holds for RK, RD, and T, hence iK, iKD (and the box-only iT). It
+fails for the K4 rule (□Γ, Γ ⇒ φ / Π, □Γ ⇒ □φ): "we conjecture that for
+G4iK4 and G4iS4 such an order does not exist" (section 4). GL and SL
+need Bílková's order (van der Giessen and Iemhoff). ◇ is not treated.
+
+Consequence: the unlabelled route stops before S4, and has no ◇.
+
+** 3.2 Labelled G3 for classical modal logic (Negri)
+
+Negri, "Proof analysis in modal logic" (JPL 34, 2005): G3K is G3cp with
+labels, plus
+
+#+begin_example
+  y:A, x:□A, xRy, Γ ⇒ Δ          xRy, Γ ⇒ Δ, y:A
+  --------------------- L□       --------------- R□ (y fresh)
+     x:□A, xRy, Γ ⇒ Δ             Γ ⇒ Δ, x:□A
+#+end_example
+
+(and dually for ◇), and frame conditions as geometric rules on
+relational atoms (Ref, Sym, Trans, Eucl, Ser ...). All rules are
+invertible; weakening and contraction are height-preserving admissible;
+cut is admissible. Terminating proof search (section 6): G3K, G3T, G3KB,
+G3TB (Thms 6.6-6.8), G3S4 and G3S5 (Cor. 6.10), by minimal derivations,
+one L□ per pair (x:□A, xRy) on a branch, and for S4 a bound n(□) on
+chains of R□ (Prop. 6.9).
+
+In the classical labelled setting G4 brings nothing: G3cp has no loop
+(L⊃ does not repeat its principal formula), so the only sources of
+non-termination are the modal rules and the relational rules, and Negri
+bounds them.
+
+** 3.3 Labelled G3 for intuitionistic logics (Dyckhoff and Negri)
+
+Dyckhoff and Negri, "Proof analysis in intermediate logics" (AML 51,
+2012): G3I, labelled, with x ⩽ y and the same geometric rule scheme. L⊃
+repeats its principal formula (G3, not G4). They mention G4ip as an
+example of a terminating calculus without the subformula property, but
+do not give a labelled G4.
+
+** 3.4 Intuitionistic modal logic with ◇ (Simpson)
+
+Simpson, thesis (Edinburgh 1994), section 7.2, Figure 7-3: the cut-free
+labelled sequent calculus L□◇(T), with single-conclusion sequents
+G; Γ ⊢ x:A (G a finite graph of atoms xRy, Γ a set of labelled formulas):
+
+#+begin_example
+  G; Γ, y:A ⊢ z:B               G, xRy; Γ ⊢ y:A
+  -------------------- □L       --------------- □R (y fresh)
+  G, xRy; Γ, x:□A ⊢ z:B         G; Γ ⊢ x:□A
+
+  G, xRy; Γ, y:A ⊢ z:B          G; Γ ⊢ y:A
+  -------------------- ◇L       ----------------- ◇R
+  G; Γ, x:◇A ⊢ z:B   (y fresh)  G, xRy; Γ ⊢ x:◇A
+#+end_example
+
+The propositional rules are those of G3i at a single label (⊃L keeps its
+principal formula: Γ is a set). For a Horn theory T_H of frame
+conditions (refl, sym, trans, eucl), section 7.2 replaces the relational
+rules by the closure T_H-Cl(G) of the graph: □L and ◇R may use any xRy
+in the closure (Figure 7-4, L′□◇(T_H, T)). This is exactly nkt's
+=rel_closure=. Seriality (D) is not Horn and stays a rule.
+
+Decidability (section 7.3, Figure 7-5): IK, IKD, IT, IKB, IKDB, IKTB,
+IS5. Open in 1994: IK4, IKD4, IS4.
+
+** 3.5 Since then
+
+Girlando, Kuznets, Marin, Morales and Straßburger, "Intuitionistic S4 is
+decidable" (LICS 2023): a fully labelled calculus with both R and ⩽,
+invertible rules, termination by a subtle loop check; the procedure
+gives a proof or a finite countermodel. IK4: "we conjecture that the
+same method can also be applied" — still open there.
+
+* 4. Proposal
+
+** 4.1 Principle
+
+A labelled G4: the propositional rules are Dyckhoff's, applied at a
+single label; the modal rules are Simpson's (with ◇); the frame
+conditions are a closure on the graph (Horn) or rules (seriality). The
+three levels of G4+ are kept:
+
+| level | base | modal and frame part |
+|-------+------+----------------------|
+| minimal | G4ip without ⊥L, at each label | Simpson's □L □R ◇L ◇R, closure |
+| intuitionistic | G4ip, at each label | the same |
+| classical | G4ip + IP (indirect proof), as G4+ | the same |
+
+** 4.2 Rules at the minimal and intuitionistic levels
+
+Sequents G; Γ ⊢ z:C, Γ a set (contraction built in, as in Simpson).
+Axiom: G; Γ, x:p ⊢ x:p; ⊥L (intuitionistic only): G; Γ, x:⊥ ⊢ z:C.
+∧L, ∧R, ∨L, ∨Ri, →R as in Simpson. The left implication rules are split
+by the antecedent, all at the label x of the implication:
+
+#+begin_example
+  G; Γ, x:p, x:B ⊢ z:C                    G; Γ, x:C→(D→B) ⊢ z:E
+  ------------------------ L0→            ---------------------- L∧→
+  G; Γ, x:p, x:p→B ⊢ z:C                  G; Γ, x:(C∧D)→B ⊢ z:E
+
+  G; Γ, x:C→B, x:D→B ⊢ z:E               G; Γ, x:D→B ⊢ x:C→D   G; Γ, x:B ⊢ z:E
+  ------------------------ L∨→            -------------------------------------- L→→
+  G; Γ, x:(C∨D)→B ⊢ z:E                       G; Γ, x:(C→D)→B ⊢ z:E
+
+  G, xRy; Γ, x:□C→B ⊢ y:C   G; Γ, x:B ⊢ z:E
+  ------------------------------------------ L□→  (y fresh)
+           G; Γ, x:□C→B ⊢ z:E
+
+  G; Γ, x:◇C→B ⊢ y:C   G; Γ, x:B ⊢ z:E
+  -------------------------------------- L◇→  (xRy in the closure of G)
+           G; Γ, x:◇C→B ⊢ z:E
+#+end_example
+
+L□→ and L◇→ are Iemhoff's R→ construction read with labels: the left
+premiss is the premiss of the right modal rule. In the labelled setting
+the implication stays in the left premiss (Γ is not cut down to boxed
+formulas as in RK).
+
+Modal rules: □L and ◇R use any xRy in the closure Cl_T(G) (Simpson's
+Figure 7-4); □R and ◇L create a fresh world; ser adds a fresh y with
+xRy for a world x of G (rule, not closure).
+
+** 4.3 Frame conditions: closure, not formulas
+
+refl, sym, trans, eucl are Horn: they become the closure Cl_T(G),
+computed when □L or ◇R looks for an accessible world. This is what
+removes the explosion seen in section 2: no ∀L, no guessed instances;
+transitivity costs a closure computation on a finite graph. It is also
+what nkt already does (=rel_closure/4=, =rel_step/3=).
+
+** 4.4 Termination: what is known, what is not
+
+- Propositional part: Dyckhoff's weight decreases at each label.
+- Worlds: □R and ◇L create worlds. As in Negri (Prop. 6.1, Cor. 6.5) and
+  Simpson (section 7.3), a minimal derivation uses one □L per pair
+  (x:□A, xRy) and needs no repeated world creation for the same formula
+  at the same world; for K, D, T, B and their combinations this gives a
+  bound (Simpson's decidable family).
+- Transitive systems (K4, D4, S4): the chains of worlds are the
+  difficulty in every approach — Iemhoff's conjecture (no Dyckhoff
+  order), Simpson's open problem, Girlando et al.'s delicate loop check
+  for IS4. For these, the search would use a loop check (a world whose
+  set of formulas is included in an ancestor's is blocked) with a bound,
+  and report "Undetermined" beyond it, as G4+ does at first order.
+
+** 4.5 What remains to be proved (not in the literature as far as found)
+
+1. Equivalence of the labelled G4 (4.2) with Simpson's L′□◇(T_H, T):
+   the labelled analogue of Iemhoff's Theorem 3.4. Her proof uses
+   implication inversion and strict proofs (Lemma 3.3); the new point is
+   L□→, whose left premiss creates a world while keeping the implication.
+2. Termination of 4.2 for the non-transitive systems, combining the
+   weight per label with a bound on worlds.
+3. The minimal level: Simpson's system without ⊥L; to check that his
+   normalization argument (and so completeness of L□◇) holds without ⊥E.
+
+Until these are proved, the calculus can be implemented and tested
+(soundness is easy: each rule is derivable in Simpson's system), with
+every proof checked and every countermodel checked against the frame
+conditions, as in nkt.
+
+* 5. Decisions for Joseph
+
+1. Where the code lives: a modal module inside G4+ (its proof terms, its
+   levels, its bussproofs output) or beside nkm on the core of nkt (its
+   labels, closure, countermodel trees and model checker). The calculus
+   is the same; the choice is about which output and which machinery to
+   reuse.
+2. Scope of a first version: K, D, T, B (decidable in all three levels),
+   then S4 and S5 with the loop check.
+3. Whether the classical level should be G3K* (Negri) or G4+'s own way
+   to classical logic, for uniformity with G4+. Decided (0.17.2): G4+'s
+   way, the rule IP — G3K's L→ is not a rule of G4 (Joseph).
+
+* References
+
+- R. Dyckhoff, "Contraction-free sequent calculi for intuitionistic
+  logic", JSL 57 (1992) 795-807.
+- R. Dyckhoff, S. Negri, "Proof analysis in intermediate logics", Arch.
+  Math. Logic 51 (2012) 71-92.
+- M. Girlando, R. Kuznets, S. Marin, M. Morales, L. Straßburger,
+  "Intuitionistic S4 is decidable", LICS 2023 (arXiv 2304.12094).
+- R. Iemhoff, "Terminating sequent calculi for two intuitionistic modal
+  logics", J. Logic Comput. 28(7) (2018) 1701-1712 (preprint:
+  "Intuitionistic modal logics and Dyckhoff's calculus", 2017).
+- R. Iemhoff, "The G4i analogue of a G3i sequent calculus", Studia
+  Logica 110 (2022) 1493-1506.
+- S. Negri, "Proof analysis in modal logic", J. Philos. Logic 34 (2005)
+  507-544.
+- A. Simpson, /The Proof Theory and Semantics of Intuitionistic Modal
+  Logic/, PhD thesis, Edinburgh, 1994 (ECS-LFCS-94-308), chapter 7.

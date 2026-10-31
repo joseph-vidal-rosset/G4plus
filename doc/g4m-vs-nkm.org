@@ -1,0 +1,118 @@
+#+TITLE: g4m and nkm compared
+#+DATE: 2026-10-18
+
+g4m (=g4m/g4m.pl=, 519 lines) is the prototype of the labelled G4 of
+=doc/g4-modal-design.org=. nkm is the modal language of nkt (labelled
+natural deduction, countermodel trees, model checker). Both read the same
+queries. Run: =cd g4m && swipl -g run -t halt compare.pl= (and
+=compare_hard.pl=).
+
+* Results (nkt 0.17.2)
+
+57 cases (41 ordinary, 16 harder): the verdicts agree in every case
+(nkm proof <-> g4m proof; nkm countermodel <-> g4m no proof). Every g4m
+proof is accepted by its independent checker. ND = rule applications of
+the nkm derivation; seq = nodes of the g4m sequent proof; times in ms
+(CPU, SWI-Prolog 9, native).
+
+#+begin_example
+formula                         sys    nkm          ND    ms       g4m            seq   ms
+□(p → q) → (□p → □q)            k      proof        6     13.4     minimal        7     0.5
+□(p → q) → (◇p → ◇q)            k      proof        6     0.9      minimal        7     0.2
+□(p ∧ q) → □p ∧ □q              k      proof        8     0.8      minimal        10    0.2
+□p ∧ □q → □(p ∧ q)              k      proof        7     0.6      minimal        8     0.2
+◇(p ∨ q) → ◇p ∨ ◇q              k      proof        7     0.9      minimal        9     0.2
+◇p ∨ ◇q → ◇(p ∨ q)              k      proof        8     1.0      minimal        10    0.3
+□p ∧ ◇q → ◇(p ∧ q)              k      proof        7     0.8      minimal        8     0.2
+□p → ¬◇¬p                       k      proof        6     0.7      intuitionistic 6     0.5
+¬◇¬p → □p                       k      proof        5     0.7      classical      6     1.8
+◇p → ¬□¬p                       k      proof        6     0.8      intuitionistic 6     0.5
+¬□¬p → ◇p                       k      proof        8     1.1      classical      8     2.4
+◇⊥ → ⊥                          k      proof        3     0.3      intuitionistic 3     0.2
+□p → p                          t      proof        3     0.4      minimal        3     0.1
+p → ◇p                          t      proof        3     0.4      minimal        3     0.1
+□p → ◇p                         d      proof        4     0.7      minimal        5     0.2
+◇(p → p)                        d      proof        3     0.6      minimal        4     0.1
+p → □◇p                         b      proof        4     0.9      minimal        4     0.1
+◇□p → p                         b      proof        4     0.7      minimal        4     0.1
+□p → □□p                        k4     proof        5     0.8      minimal        5     0.2
+◇◇p → ◇p                        k4     proof        5     0.8      minimal        5     0.1
+□p → □□p                        s4     proof        5     1.0      minimal        5     0.2
+□◇□◇p → □◇p                     s4     proof        9     11.4     minimal        8     1.6
+◇p → □◇p                        k5     proof        5     1.2      minimal        5     0.2
+◇□p → □p                        k5     proof        5     1.2      minimal        5     0.2
+◇p → □◇p                        s5     proof        6     1.6      minimal        5     0.3
+◇□p → □p                        s5     proof        6     1.8      minimal        5     0.3
+□p → ◇p                         kd45   proof        4     0.7      minimal        5     0.3
+□p → □□p                        kd45   proof        5     0.9      minimal        5     0.2
+□(□p → p)                       s4     proof        4     0.5      minimal        4     0.1
+□(p ∨ ¬p)                       k      proof        7     1.2      classical      7     0.5
+w : □p, w R v ⊢ v : p           k      proof        1     0.1      minimal        2     0.1
+□p ⊢ ◇p                         d      proof        3     0.6      minimal        4     0.2
+□p → p                          k      countermodel -     0.1      none           -     0.4
+□p → ◇p                         k      countermodel -     0.1      none           -     0.7
+p → □◇p                         t      countermodel -     0.2      none           -     2.3
+□p → □□p                        t      countermodel -     0.4      none           -     4.1
+◇p → □◇p                        s4     countermodel -     0.3      none           -     3.2
+◇□p → □p                        s4     countermodel -     0.3      none           -     2.3
+□(p ∨ q) → □p ∨ □q              k      countermodel -     0.5      none           -     412.7
+□◇p → ◇□p                       s4     countermodel -     0.4      none           -     26191.6
+□p → p                          kd45   countermodel -     0.3      none           -     2.6
+□□□(p → q) → (□□□p → □□□q)      k      proof        12    10.9     minimal        13    2.5
+□p ∨ □q → □(□p ∨ □q)            s4     proof        11    2.3      minimal        12    0.3
+□(p → q) ∧ □(q → r) → □(p → r)  k      proof        9     0.6      minimal        9     0.2
+◇◇◇p → ◇p                       s4     proof        7     1.5      minimal        6     0.2
+□p → □□□□p                      s4     proof        9     5.8      minimal        7     0.3
+□(□p → q) ∨ □(□q → p)           s4     countermodel -     0.5      none           -     780.8
+□(□p → q) ∨ □(□q → p)           s5     proof        13    47.2     classical      10    4.4
+◇□◇p → ◇p                       s5     proof        4     0.7      minimal        4     0.2
+◇p ∧ ◇q → ◇(p ∧ q)              s5     countermodel -     0.4      none           -     416.2
+□(◇p → □◇p)                     s5     proof        7     2.8      minimal        6     0.4
+◇□(p ∨ q) → □◇p ∨ ◇q            s5     proof        12    45.4     minimal        11    2.7
+¬□⊥                             d      proof        4     0.5      intuitionistic 4     3.2
+□(p → □p) → (◇p → □p)           s5     proof        14    7.9      minimal        8     0.5
+(□(p → q) ∧ ◇(p ∧ r)) → ◇(q ∧ r)k      proof        10    1.2      minimal        10    0.3
+□□p → □p                        t      proof        5     0.4      minimal        5     0.1
+◇□p → □◇p                       s4     countermodel -     0.5      none           -     12.9
+#+end_example
+
+* Where g4m departs from nkm
+
+1. *Disjunction.* Until 0.15.0 nkt read A ∨ B as (A → ⊥) → B, a
+   classical definition; g4m needs ∨ primitive to separate the levels.
+   Since nkt 0.16.0 ∨ is primitive in nkt too (table above: nkt 0.16.0);
+   the proofs of nkm with ∨ are shorter (◇p ∨ ◇q → ◇(p ∨ q): 14 rules
+   with 0.15.0, 8 now) and mostly faster.
+2. *Levels.* g4m names the weakest level (minimal, intuitionistic,
+   classical); nkm is classical (its ⊥E discharges ¬A: reductio).
+   Findings: the characteristic axioms K, T, D, B, 4, 5 and their
+   combinations are minimal; ¬◇¬p → □p and ¬□¬p → ◇p are classical,
+   their converses intuitionistic; ◇⊥ → ⊥ and ¬□⊥ (D) are
+   intuitionistic, not minimal: with ⊥ an atom, y:⊥ does not give w:⊥.
+3. *Frame conditions.* g4m: a closure of the graph (Simpson), with no
+   step in the proof; since 0.17.0 the rule that uses a relation of the
+   closure names the conditions that give it (L□ (trans), R◇ (sym)).
+   nkm: relational rules that discharge assumptions, steps of the proof
+   (trans, sym, eucl, refl) — the source of the Fitch style.
+4. *Non-theorems.* g4m only fails within its bounds: it gives no
+   countermodel and cannot say "invalid" (□◇p → ◇□p in S4: 413 ms to
+   exhaust the budget). nkm gives a checked countermodel at once.
+5. *Output.* g4m: sequent proofs (text; bussproofs as in G4+); no
+   natural deduction, no Fitch.
+6. *Speed.* On theorems g4m is faster in 42 of the 45 cases (at most
+   5 ms; nkm up to 47 ms, □(□p → q) ∨ □(□q → p) in S5, and 1162 ms for
+   ◇□(p ∨ q) → □◇p ∨ ◇q before ∨ was primitive). It is slower on the
+   three theorems that need a stronger level (¬◇¬p → □p, ¬□¬p → ◇p,
+   ¬□⊥): it tries minimal logic first. On the 12 non-theorems it is
+   always slower, since it must exhaust its bounds (up to 437 ms for
+   □◇p → ◇□p in S4), where nkm finds a countermodel in under 1 ms.
+7. *Size of proofs.* Comparable: of the 45 proofs, g4m is equal or smaller in 30, larger
+   by one or two nodes in 15 (sequent proofs count their axioms).
+
+* Not yet done in g4m
+
+- termination for transitive systems is only by the budget (section 4.4
+  of the design note); the theoretical points of section 4.5 are open;
+- no countermodel extraction from a failed search (Garg, Genovese, Negri
+  2012 show how, for the classical and intuitionistic G3 versions);
+- quantifiers (G4+ is first-order; g4m is propositional modal).

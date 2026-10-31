@@ -1,0 +1,469 @@
+#+TITLE: nkt — a prover for Volpe's N(Kt) and N(Kl)
+#+AUTHOR: Joseph Vidal-Rosset
+
+* What it does
+
+=nkt.pl= is a SWI-Prolog module for the labeled natural deduction systems
+N(Kt) and N(Kl) of Marco Volpe (PhD thesis, Verona, 2010, ch. 4):
+
+1. countermodel search by labeled trees (unsigned, after Copeland 1983); the tree is
+   displayed (numbered lines, justifications, closed and open branches)
+   and every countermodel is checked by an independent model checker;
+2. if no countermodel: proof search in N(Kt), N(Kt) + trans<, or N(Kl);
+3. every proof is checked by an independent proof checker
+   (rules, discharges, freshness of eigenlabels);
+4. output as a text tree and as bussproofs code (LaTeX and MathJax 3),
+   and in Fitch style: text, LaTeX for =fitch.sty= by Johan W. Klüwer
+   (the package used by G4+), and HTML for the web page. Eigenlabels of
+   GI, HI, PE, FE are flagged in a box (=\boxed{c}=, which needs only
+   amsmath, loaded by fitch.sty, and which MathJax knows), as new
+   variables are in first-order logic. Only =\fa=, =\fh= and =\fj= are
+   used, so that SWI-Tinker's Fitch renderer reads the proofs.
+
+* Language and rules
+
+- Primitive: =p | ⊥ | φ ∧ ψ | φ → ψ | Pφ | Fφ | Hφ | Gφ=
+- Defined: =¬φ := φ → ⊥= (and =φ ∨ ψ := ¬φ → ψ=, input only)
+- Labeled formulas =b : φ=, relational formulas =b < c=
+- Rules: →I, →E, ⊥E (fig. 4.1), GI, GE, HI, HE (fig. 4.1),
+  ∧I, ∧E1, ∧E2, PI, FI, PE, FE (fig. 4.2), trans< and conn< (fig. 4.3).
+- Extensions of N(Kl) (section 4.2.3): ser_R and ser_L (time without
+  last or first point), dens< (dense time). Each discharges relational
+  assumptions and introduces an eigenlabel (flagged in Fitch proofs):
+  ser_R: from b : A derived under [b1 < b2], b2 fresh, conclude b : A;
+  dens<: from b1 < b2 and b : A derived under [b1 < b'] [b' < b2], b'
+  fresh, conclude b : A.
+- Option =tl=: the unsound rule ∧I_TL (∧I across labels: from =b : A= and
+  =c : B=, infer =b : A ∧ B=); the countermodel search is still run and
+  reported.
+
+** Rules and frames as data
+
+The relational rules (ser_R, ser_L, dens<) form a table =geo_rule/2=:
+premisses, branches with their discharged relational assumptions,
+eigenlabels. The proof search, the checker and the three renderers
+(bussproofs, Fitch, text) read only this table. The frame conditions
+used by the countermodel trees and the model checker are another list
+(=trans=, =conn=, =ser_r=, =ser_l=, =dens=). A module for modal logic
+(Simpson, Viganò: reflexivity, symmetry, euclideanness, seriality) adds
+lines to both tables.
+
+** Countermodels with clusters
+
+A finite strict linear order has a first and a last point, and it is not
+dense. Countermodels for time without end, or dense, are therefore
+searched among finite linear orders in which some points are reflexive:
+such a point stands for a cluster. Bulldozing (Segerberg 1970, Burgess
+1984) replaces each cluster by copies of Z (of Q for dense time) and
+gives a strict linear order with the same conditions in which the same
+labeled formulas are true, provided the relational premisses are
+acyclic (this is checked). For N(Kl) itself the search first looks for a
+strict finite countermodel, as before, and turns to clusters only if none
+is found: =x : ¬(F⊤ ∧ GF⊤)= (true at the start of ω) is refuted this way.
+
+Syntax: Unicode (=¬ ∧ ∨ → ⊥ ⊢=) or ASCII (=~ & | => # |-=, as G4+;
+=->= is also accepted).
+=P F H G= are the tense operators (=PQ=, =GPQ=, =P(Q ∧ FQ)=), so an
+atom cannot begin with an uppercase P, F, H or G.
+
+* Usage
+
+#+begin_src prolog
+?- use_module(nkt).
+?- nkt("x : ¬P(Q ∧ FQ) ⊢ x : ¬(PQ ∧ FQ)", [trans]).
+?- nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", kl).
+?- nkt("b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", [tl]).
+?- nkt("b : ¬P(Q ∧ FQ), d < b, b < c ⊢ b : ¬Q",
+       [trans, tl, lemma("b : ¬(PQ ∧ FQ)")]).
+#+end_src
+
+Output. By default (=output(latex)=), as G4+: the countermodel tree
+and the verdict in plain ASCII, the countermodel tree again as LaTeX
+source for the =qtree= package (between the lines =% qtree: begin= and
+=% qtree: end=; one qtree node per non-branching segment, typeset as a
+=tabular=), then the proofs as raw LaTeX under the
+headers =--- Natural Deduction (tree style) ---= (bussproofs) and
+=--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
+renders with Ctrl-M. MathJax has no qtree and its rendering of trees is
+not as good as qtree's, so the tree is given as source only and is not
+rendered by Ctrl-M. =output(text)= prints Unicode trees and Fitch
+proofs for the terminal instead.
+
+Systems are given by name, directly in the list of options (or alone,
+without brackets); =system(Name)= is also accepted:
+
+| name   | conditions on <                        | system                               |
+|--------+----------------------------------------+--------------------------------------|
+| =kt=   | none (default)                         | Kt (Lemmon, Copeland, Volpe)         |
+| =k4t=  | transitive                             | K4t                                  |
+| =kl=   | transitive, connected                  | Kl (Volpe), Lin (Venema)             |
+| =linq= | linear, no first or last point, dense  | Lin.Q (Venema): the logic of ℚ       |
+
+The conditions =trans=, =ser_r=, =ser_l=, =ser= (both) and =dens= can be
+added to any system; they are independent and compatible (ℚ satisfies
+them all). Other options: =tl=, =lemma(S)=, =max_depth(N)= (30),
+=max_worlds(N)= (7), =inferences(N)= (30 000 000), =geo_max(N)= (4),
+=latex(false)=, =output(text)=, =tree(false)=, =fitch(false)=,
+=trans_place(use)=. An unknown option is reported with the list of
+known ones; =nkt_help.= prints this table.
+
+Note: in Venema's chapter Kt already includes transitivity; here, as in
+Lemmon, Copeland and Volpe, Kt puts no condition on <.
+
+#+begin_src prolog
+?- nkt("|- b : FQ => FFQ", [kl, dens]).
+?- nkt("|- b : FQ => FFQ", linq).
+?- nkt("|- b : GQ => FQ", [kl, ser_r]).
+?- nkt("|- x : FQ => FFQ", [kl, ser]).   % countermodel with clusters
+#+end_src
+
+The proof search is bounded by the depth (=max_depth=), by the number of
+applications of ser_R, ser_L and dens< on a branch (=geo_max=), and by a
+number of inferences (=inferences=): with these rules a failing search
+creates new points and could otherwise run for a very long time. The
+inference bound also holds in SWI-Tinker (WebAssembly), where time limits
+are not reliable.
+
+By default every application of trans< is moved down the proof as far as
+its relational premisses remain available (just above the rule that
+discharges one of them); =trans_place(use)= keeps it where it is used.
+
+The countermodel tree is an unsigned tree in the style of Jeffrey
+(/Formal Logic: Its Scope and Limits/, 1967) and of Copeland ("Tense
+Trees: A Tree System for Kt", /Notre Dame J. Formal Logic/ 24, 1983),
+with Volpe's labels: =b : φ= says that φ is true at b, =b : ¬φ= that it
+is false; the denied conclusion is written =b : ¬φ= (so =b : ¬¬ψ= when φ
+is =¬ψ=). Each line gives its rule, (¬¬), (∧), (¬∧), (→), (¬→), (F),
+(¬F), (P), (¬P), (G), (¬G), (H), (¬H), trans, conn, ser_R, ser_L, dens<,
+and the lines it comes from. A branch closes (×) on =b : φ= and
+=b : ¬φ=, on =b : ⊥=, or (in Kl, strict search) on =b < b=; an open
+branch (○) yields the countermodel.
+
+* With G4+ and SWI-Tinker
+
+=nkt= is a module whose exported predicates all begin with =nkt=, so it
+can be loaded beside G4+ in the same Prolog. =prover_loader.pl= (loaded
+by SWI-Tinker) does so with
+
+#+begin_src prolog
+:- ['nkt/nkt.pl'].
+#+end_src
+
+G4+ and nanoCoP declare global operators (=op(400, xfx, =)=,
+=op(500, xfy, :)=, =op(500, fy, !)=, ...). =nkt.pl= therefore declares
+the standard operators locally, so that it is read correctly whatever
+was loaded before it; =make test= checks this (=tests/host_ops.pl=).
+Loading =nkt= does not change the output of the G4+ test suite (checked
+byte for byte).
+
+In SWI-Tinker, ASCII input is often easier to type:
+
+#+begin_src prolog
+?- nkt("x : ~P(Q & FQ) |- x : ~(PQ & FQ)", [trans]).
+#+end_src
+
+=make site= adds to each page a link that opens SWI-Tinker and runs the
+query (the query is compressed with LZ-String in the URL hash, as read
+by =g4mic-share.js=; =site/lzstring.pl= is a Prolog port checked against
+the JavaScript library). =TINKER_URL== (empty) disables these links.
+
+* Modal logic (nkm)
+
+=nkm/2= reads the same core in the modal language: □A is G A and ◇A is
+F A, the relation is written R, and the modal systems are frame
+conditions on R. The derivations are in labeled natural deduction for
+modal logics in the style of Simpson (1994) and Viganò (2000): □I, □E,
+◇I, ◇E, and relational rules that discharge relational assumptions:
+refl, sym, eucl, ser (=ser_R=) and trans (=trans<=). The countermodel
+tree, the model checker and the proof checker are those of nkt.
+
+#+begin_src prolog
+  ?- nkm("[](p => q) => ([]p => []q)").        % K (default)
+  ?- nkm("□p → □□p", s4).
+  ?- nkm("◇p → □◇p", s4).                      % countermodel
+  ?- nkm("w : □p, w R v ⊢ v : p", k).
+  ?- nkm("p → □◇p", [k4, sym]).
+  ?- nkm_help.
+#+end_src
+
+A formula without a label is at the world w, and a formula alone is a
+theorem to prove. Systems: =k=, =d= (serial), =t= (reflexive), =b=
+(reflexive, symmetric), =k4= (transitive), =s4=, =s5= (reflexive,
+symmetric, transitive), =k5= (euclidean), =kd45=, =kb=; conditions
+=refl=, =sym=, =trans=, =eucl=, =ser=, combined freely. The query builder
+is =composer/modal.html= (=nkm_page.= opens it).
+
+** G4m: the sequent proof
+
+When the countermodel tree closes, nkm first gives the proof found by
+G4m (=g4m/g4m.pl=), G4+ for modal logic, in the layout of G4+: the
+weakest logic in which the formula is valid (minimal, intuitionistic,
+classical), the SZS status, and the "Sequent Calculus Proof" in
+bussproofs, which SWI-Tinker renders with Ctrl-M. G4m is Dyckhoff's G4
+at each world, with the modal rules of Simpson's labelled calculus, the
+frame conditions as a closure of the accessibility relation; at the
+classical level it adds G4+'s rule IP (indirect proof: to prove x : A,
+assume x : ¬A and prove x : ⊥), and stays in G4. Its proofs are checked
+by its own checker.
+When L□, R◇ or L◇→ uses a relation that is not in the sequent but in
+its closure, the rule is shown with the frame conditions that give it:
+L□ (trans) in the proof of 4 in S4, R◇ (sym) in that of B. =sequent(false)=
+leaves the G4m proof out; =g4m("□p → □□p", s4)= runs it alone.
+
+** Fitch style with worlds
+
+The Fitch proof follows F. B. Fitch, /Symbolic Logic/ (1952), sections
+11 and 12, with the worlds kept as labels. The subproof of □I, of ◇E and
+of ser is a /strict subproof/, marked □ in the margin, whose flag is its
+world; the relation to that world is implicit and is not written as a
+line. Before printing, the derivation is rewritten (=strict_proof/2=)
+and the rewritten derivation is checked by the same checker:
+
+| rule | Fitch                                    | frame  |
+|------+------------------------------------------+--------|
+| R□   | □A outside, A inside the strict subproof | K      |
+| R4   | □A reiterated as □A (Fitch's own reit)   | trans  |
+| □E   | □A gives A at the same world (nec elim)  | refl   |
+| ◇I   | A gives ◇A at the same world (pos int)   | refl   |
+| ◇E   | pos elim: ◇A, strict subproof A ... C: ◇C | K      |
+
+trans followed by □E becomes two reiterations, and refl followed by □E
+becomes Fitch's nec elim; a ◇E whose subproof ends by ◇I from its own
+world becomes Fitch's pos elim (12.3), the subproof ending with C; □A → □□A in S4 is then Fitch's proof 11.8, and
+K his proof 11.12. Fitch's system is S4 (section 11.9): for sym and eucl
+(B, K5, S5) the relational subproofs stay, with explicit lines w R v. The
+option =fitch(labelled)= gives the labelled presentation of Simpson and
+Viganò; the tree-style derivation is always labelled.
+
+In LaTeX, the first line of a strict subproof is written with Klüwer's
+=\fitchmodalh{\Box}= in place of =\fh=, which puts □ to the left of
+the vertical line, and its flag is the world alone (=\boxed{s}=). The
+renderer of SWI-Tinker learns this command from
+=tinker/fitch-modal-patch.py=, which =tinker/deploy-composer.sh= runs.
+
+* Query builder
+
+=web/composer.html= is a self-contained page (lz-string 1.5.0 inlined)
+with a field for the sequent, buttons for the symbols, the choice of the
+system and check boxes for the conditions; it writes the query and opens
+SWI-Tinker with it. It is installed beside =nkt.pl=, in the =nkt/=
+folder of SWI-Tinker, and is then served at
+=https://g4-mic.vidal-rosset.net/wasm/nkt/composer.html=. In SWI-Tinker,
+=nkt_page.= opens it in a new tab (and prints its address).
+=tinker/tinker-banner.patch= adds a link to it in SWI-Tinker's banner.
+The test =composer_options= checks that every option the page offers is
+known to the prover.
+
+Installation (local mirror first, then the server, at the same path):
+
+#+begin_src sh
+cd /usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker
+sudo cp ~/Dropbox/G4plus/nkt/nkt.pl ~/Dropbox/G4plus/nkt/web/composer.html nkt/
+sudo cp tinker.html tinker.html.bak-banner
+sudo patch tinker.html < ~/Dropbox/G4plus/nkt/tinker/tinker-banner.patch
+#+end_src
+
+
+#+begin_src sh
+make test     # plunit tests
+make golden   # regenerate tests/golden/ after a deliberate change
+make site     # static pages for the blog, in site/out/
+#+end_src
+
+* Pages for the blog
+
+=make site= writes one page per derivation or countermodel, and an
+=index.html=, into =site/out/= (not under version control). Links
+between pages are relative: the folder can be copied anywhere on the
+server. The link back to the blog page is set with
+
+#+begin_src sh
+make site ARTICLE_URL=https://vidal-rosset.net/...
+#+end_src
+
+Each page gives the countermodel tree (typeset with qtree, as an SVG
+image, with its PDF and its LaTeX source), the verdict, the derivation as a
+tree (MathJax) and in Fitch style, its LaTeX source (bussproofs and
+fitch.sty), and the version of =nkt= with a link to its source at the
+corresponding tag. The pages are listed in =private/site-pages.pl=
+when that file exists (=private/= is not under version control), else in
+=site/pages-example.pl=.
+
+- =tests/test_cases.pl= — reference derivations and countermodels whose
+  form must not change
+- =tests/test_volpe.pl= — the derivations of Volpe's thesis, chapter 4
+  (KG, GP, TRANS_R, CONN_R, SER_R, DENS_R and their mirror images): the
+  prover must find each with the same rules, in the same order
+- =tests/test_modal.pl= — the modal language: K and the dualities, the
+  axioms T, D, B, 4, 5 derived in their systems and refuted without
+  their condition, the agreement of tree and countermodel search
+- =tests/test_logic.pl= — theorems and non-theorems of Kt, Kt + trans, Kl
+- =tests/test_linear.pl= — 57 instances of schemas characteristic of
+  linear time (=tests/linear_cases.pl=), proved with conn< and trans<
+- =tests/test_checker.pl= — faulty proofs that must be rejected
+- =tests/test_extensions.pl= — ser_R, ser_L, dens<: the axioms SER and
+  DENS derived (Volpe's derivation of DENS_R is found as such), refuted
+  without their rule, countermodels with clusters
+- =tests/test_fitch.pl= — every reference of a Fitch proof points to a
+  visible line or to a closed subproof
+- =tests/test_golden.pl= — the bussproofs code of the published proofs
+  the Fitch proofs and the text of two countermodel trees must not
+  change silently
+
+* Known limits
+
+- conn< is used as the identification of two incomparable points: in
+  the case of equality it transports the hypotheses of each point to the
+  other (one direction first, then both), and may prove a goal at the
+  other point and transport it. It does not transport relational
+  formulas; one instance of the schema =three= of
+  =tests/linear_cases.pl= (with A = PQ, B = Q) is not proved within the
+  bounds.
+- Countermodels are the smallest found within the bound, not
+  necessarily the most natural ones.
+- ser_R, ser_L and dens< are tried only when the goal or the hypotheses
+  call for them (an F- or P-goal, a G- or H-hypothesis), at most
+  =geo_max= times on a branch.
+- Discrete time (the relation ⊳ of section 4.2.3) is not yet implemented.
+- With ∧I_TL, detours (∧I_TL followed by ∧E) are found only for the
+  pattern b : A, c : ¬A ⊢ x : B, or through =lemma(S)=.
+
+* Changelog
+
+- 0.17.4 (2026-10-18) — the owl of SWI-Tinker's banner, top right of the
+  three query builders, links back to the blog.
+- 0.17.3 (2026-10-18) — the biconditional, as in G4+: ↔ and =<=>= are
+  read by nkt, nkm and G4m; inside a formula A ↔ B is (A → B) ∧ (B → A);
+  a principal biconditional is proved in its two directions, each with
+  its own report (and, in G4m, its own logic); in LaTeX the output is
+  grouped by style, as in G4+ (countermodel trees and G4m proofs, then
+  both natural deductions as trees, then both in Fitch style), so that
+  SWI-Tinker renders the two directions in each section. ↔ buttons in
+  the modal and temporal query builders.
+- 0.17.2 (2026-10-18) — G4m's classical level is G4 with G4+'s rule IP,
+  as in G4+, instead of Negri's G3K (whose L→ is not a rule of G4); L→→
+  in the form of G4+ (premisses Γ, C, D → B ⊢ D and Γ, B ⊢ E).
+- 0.17.1 (2026-10-18) — in a G4m proof, a relation taken from the
+  closure is shown in the rule: L□ (trans), R◇ (sym). The three query
+  builders have the same navigation line, in the order of the banner;
+  the modal page names its sources (Dyckhoff, Simpson, Negri, Iemhoff,
+  Viganò, Fitch).
+- 0.17.0 (2026-10-18) — G4m (=g4m/g4m.pl=), G4+ for modal logic: a
+  labelled G4 sequent calculus (design: =doc/g4-modal-design.org=;
+  comparison with nkm: =doc/g4m-vs-nkm.org=). nkm shows its proof, when
+  the countermodel tree closes, before the natural deduction, in the
+  layout of G4+, with the weakest logic (minimal, intuitionistic,
+  classical); option =sequent(false)=. =g4m/2= alone. The modal query
+  builder names both provers and has a "no sequent proof" box; banner:
+  "modal logic (G4m, nkm)". =deploy-composer.sh= installs =g4m/g4m.pl=
+  and adds it to =prover_loader.pl=. Tests: =tests/test_g4m.pl=; the
+  host check loads G4m after the operators of G4+.
+
+- 0.16.0 (2026-10-18) — ∨ is primitive: =or(A, B)= instead of the
+  classical definition ¬A → B, so that a query is found as typed in its
+  proofs. Rules ∨I1, ∨I2, ∨E (Volpe's derived rules, figure 4.2), ∨E
+  applied eagerly with one mark for its two branches; (∨) and (¬∨) in the
+  countermodel trees; ∨ in the model checker, the proof checker, the
+  trees, Fitch (two subproofs under ∨E) and the printers (precedence
+  → < ∨ < ∧). Volpe's SER_R now derives c : A ∨ ¬A by ⊥E, as he does.
+
+- 0.15.0 (2026-10-17) — modal Fitch proofs in Fitch's style (1952): strict
+  subproofs marked □ in the margin, the world as flag, implicit relation;
+  derived rules R□, R4, □E (nec elim), ◇I (pos int), ◇E (pos elim) obtained by rewriting
+  the derivation (=strict_proof/2=), checked by the checker (rules
+  =boxT=, =diaT=, =box4=, =posE=). Option =fitch(labelled)= for the former
+  presentation. In LaTeX, =\fitchmodalh{\Box}= (Klüwer) for the first
+  line of a strict subproof; =tinker/fitch-modal-patch.py= teaches it to
+  the Fitch renderer of tinker.html (□ left of the vertical line), and
+  keeps the space between a rule and its line numbers (trans 2,3 was
+  shown as trans2,3). Tests in =tests/test_modal.pl=.
+
+- 0.14.0 (2026-10-17) — modal logic: =nkm/1,2,3=, =nkm_help/0=,
+  =nkm_page/0=. □ and ◇ (ASCII [] and <>) on the core of nkt (G and F);
+  relational rules refl, sym, eucl added to the table =geo_rule/2=, and
+  the corresponding frame conditions to the countermodel search, the
+  display tree and the model checker; modal systems K, D, T, B, K4, S4,
+  S5, K5, KD45, KB by name; display in the modal language (□I, ◇E,
+  w R v, (¬□), "new world"). Query builder =composer/modal.html=; the
+  builders link to one another. Tests: =tests/test_modal.pl=.
+- 0.13.5 (2026-10-17) — the query builder uses the stylesheet and script
+  shared with the other builders of SWI-Tinker (=composer/= at the root
+  of the repository: =composer.css=, =composer.js=, =lz-string.min.js=,
+  and the G4+ builder =g4.html=); a line at the top links the builders;
+  the banner line of SWI-Tinker now links both.
+- 0.13.4 (2026-10-17) — →E forwards towards ⊥: a hypothesis
+  A1 → ... → An → B whose head B is not ⊥ is used to add B (for instance
+  ¬A → PB, that is A ∨ PB, gives PB, then eliminated by PE). Formulas
+  with past disjunctions such as Q → ¬((¬Q ∧ ¬FQ) ∨ P(¬Q ∧ ¬FQ)), whose
+  tree closed but whose derivation was not found, are now derived.
+- 0.13.3 (2026-10-16) — the derivations of Volpe's thesis as tests
+  (=tests/test_volpe.pl=); conn< first tries Volpe's way, transporting
+  the goal formula itself (premiss b : A, branch [d : A]), so that
+  CONN_R is found exactly as in the proof of theorem 4.7.
+- 0.13.2 (2026-10-16) — material tied to a paper under anonymous review
+  moved to =private/= (not under version control): pages of =make site=,
+  demo; neutral names for the reference tests and golden files; the
+  query builder no longer offers ∧I_TL.
+- 0.13.1 (2026-10-16) — terminology of Volpe's thesis: "temporal logic"
+  for the prover (query builder, banner), "tense logic" for Prior's
+  systems (the minimal tense logic Kt, the linear tense logic Kl).
+- 0.13.0 (2026-10-16) — query builder =web/composer.html= (sequent, symbol
+  buttons, system, check boxes; opens SWI-Tinker with the query);
+  =nkt_page/0= opens it from SWI-Tinker; =tinker/tinker-banner.patch= adds
+  a link to it in SWI-Tinker's banner.
+- 0.12.1 (2026-10-16) — systems by name in the options: =kt=, =k4t=,
+  =kl=, =linq= (=nkt(S, kl)=, =nkt(S, [kl, dens])=); the standard name is
+  printed with the system; unknown options reported; =nkt_help/0=.
+- 0.12.0 (2026-10-15) — countermodel trees unsigned, in the style of
+  Jeffrey and Copeland: =b : φ= and =b : ¬φ= instead of =T b : φ= and
+  =F b : φ=; rules (¬¬), (¬→), (¬∧), (¬F), ... A line =b : ¬A= is not
+  split by (→) into =b : ¬A= and =b : ⊥=, so trees are shorter.
+- 0.11.3 (2026-10-15) — the qtree block is wrapped in =center=: Org's LaTeX
+  preview (=C-c C-x C-l=) shows it as is, with =#+LATEX_HEADER: \usepackage{qtree}=.
+- 0.11.2 (2026-10-15) — no choicepoint left by the table of relational
+  rules under SWI-Prolog 10 (lookup by rule name only).
+- 0.11.1 (2026-10-15) — =nkt_prove/4= deterministic again (no choicepoint
+  left by the inference bound).
+- 0.11.0 (2026-10-15) — extensions of N(Kl) from Volpe's section 4.2.3:
+  ser_R, ser_L, dens<; relational rules and frame conditions as tables
+  (ready for a modal module); countermodels with clusters (bulldozing),
+  also for N(Kl) when no strict countermodel exists; inference bound on
+  the proof search; =tests/test_extensions.pl=.
+- 0.10.0 (2026-10-15) — =make site=: the countermodel tree of each page
+  is typeset by LaTeX with qtree and shown as an SVG image, with its PDF
+  and its source (needs pdflatex, the standalone and qtree packages, and
+  pdftocairo, on the machine that runs =make site=).
+- 0.9.1 (2026-10-15) — test =latex_tree= without choicepoint.
+- 0.9.0 (2026-10-15) — the countermodel tree is given as LaTeX source
+  for qtree, not rendered by MathJax; the =tinker.html= patch of 0.8.0
+  is withdrawn.
+- 0.8.1 (2026-10-15) — "premiss" instead of "premise" throughout
+  (code, output, tests, documentation).
+- 0.8.0 (2026-10-15) — countermodel tree in LaTeX (nested arrays) for
+  Ctrl-M, before the proofs; patch for SWI-Tinker's =tinker.html=.
+- 0.7.2 (2026-10-14) — ASCII output writes the conditional =>=, as G4+.
+- 0.7.1 (2026-10-14) — rule labels PI, FI, PE, FE, GI, GE, HI, HE with
+  the tense operator in bold, as in the formulas (tree and Fitch).
+- 0.7.0 (2026-10-14) — output as G4+ by default: ASCII text and raw
+  LaTeX under G4+'s section headers (SWI-Tinker, Ctrl-M); Fitch LaTeX
+  restricted to =\fa=, =\fh=, =\fj= and =\boxed=; =output(text)= for
+  the former Unicode display; =nkt/2= deterministic.
+- 0.6.0 (2026-10-14) — conn< as identification of two points (formulas
+  transported in both directions, goal transported); ⊥E without
+  discharge when ¬A is already a hypothesis (a gap in completeness);
+  trans< as a general step only when it yields a new consequence by GE
+  or HE; 57 linear-time schema instances as tests.
+- 0.5.0 (2026-10-14) — Fitch lines derived at the outermost possible
+  level and reused; =make site= (static pages for the blog, with links
+  to SWI-Tinker); check of the references of Fitch proofs
+  (=tests/test_fitch.pl=); standard operators declared locally, so that
+  nkt can be loaded after G4+ (=tests/host_ops.pl=).
+- 0.4.1 (2026-10-14) — tense operators in bold in LaTeX, MathJax and
+  HTML output (=\mathbf{P}=, =\mathbf{F}=, =\mathbf{H}=, =\mathbf{G}=).
+- 0.4.0 (2026-10-14) — Fitch-style output (text, LaTeX with Klüwer's
+  fitch.sty, HTML), eigenlabels flagged.
+- 0.3.0 (2026-10-14) — countermodel tree displayed (text, HTML);
+  trans< placed as low as possible by default.
+- 0.2.0 (2026-10-14) — ∧, G and H primitive; GI, GE, HI, HE; trans<
+  usable anywhere in a proof.
+- 0.1.0 (2026-10-14) — first prototype: P and F only, ∧ defined.

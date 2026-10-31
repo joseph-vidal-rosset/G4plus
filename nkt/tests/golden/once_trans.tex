@@ -1,0 +1,31 @@
+\begin{prooftree}
+\AxiomC{$[x : \mathbf{P}Q \land \mathbf{F}Q]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_1$}
+\UnaryInfC{$x : \mathbf{P}Q$}
+\AxiomC{$[x : \mathbf{P}Q \land \mathbf{F}Q]^{1}$}
+\RightLabel{$\scriptstyle {\land}\mathrm{E}_2$}
+\UnaryInfC{$x : \mathbf{F}Q$}
+\AxiomC{$[s < x]^{2}$}
+\AxiomC{$[x < t]^{3}$}
+\AxiomC{$x : \neg \mathbf{P}(Q \land \mathbf{F}Q)$}
+\AxiomC{$[s : Q]^{2}$}
+\AxiomC{$[t : Q]^{3}$}
+\AxiomC{$[s < t]^{4}$}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{I}$}
+\BinaryInfC{$s : \mathbf{F}Q$}
+\RightLabel{$\scriptstyle {\land}\mathrm{I}$}
+\BinaryInfC{$s : Q \land \mathbf{F}Q$}
+\AxiomC{$[s < x]^{2}$}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{I}$}
+\BinaryInfC{$x : \mathbf{P}(Q \land \mathbf{F}Q)$}
+\RightLabel{$\scriptstyle {\to}\mathrm{E}$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathrm{trans}_<,\ 4$}
+\TrinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathbf{F}\mathrm{E},\ 3$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle \mathbf{P}\mathrm{E},\ 2$}
+\BinaryInfC{$x : \bot $}
+\RightLabel{$\scriptstyle {\to}\mathrm{I},\ 1$}
+\UnaryInfC{$x : \neg (\mathbf{P}Q \land \mathbf{F}Q)$}
+\end{prooftree}

@@ -1,0 +1,195 @@
+#+TITLE: nkt — roadmap and decisions
+#+AUTHOR: Joseph Vidal-Rosset
+
+This file records the decisions taken and the work that remains, so that
+work can resume after an interruption without reconstructing the context.
+Last updated: 2026-10-18 (nkt 0.17.0, branch =nkt=).
+
+* State (0.12.1)
+
+- Volpe's N(Kt) and N(Kl) (PhD thesis, Verona 2010, figs. 4.1-4.3), with
+  the extensions of section 4.2.3 for unbounded and dense time: ser_R,
+  ser_L, dens<. The unsound rule ∧I_TL on request (=tl=).
+- Countermodel search by labeled trees, unsigned, in the style of Jeffrey
+  (1967) and Copeland ("Tense Trees", NDJFL 24, 1983); every countermodel
+  is checked by a model checker. For linear time the search first looks
+  for a strict finite linear order, then for a finite linear order with
+  clusters (reflexive points), unfolded by bulldozing (Segerberg 1970,
+  Burgess 1984); clusters are needed for unbounded or dense time.
+- Proof search (iterative deepening, bounded by =max_depth=, =geo_max=
+  and =inferences=); every proof is checked by an independent checker.
+- Output as G4+: ASCII and raw LaTeX; bussproofs (tree style) and
+  Klüwer's fitch.sty (flag style, eigenlabels in =\boxed{}=) rendered by
+  Ctrl-M in SWI-Tinker; the countermodel tree as qtree source only (in a
+  =center= environment, so that Org's LaTeX preview shows it as is).
+- =make site=: one page per derivation, with the qtree trees compiled
+  to SVG, and links that open SWI-Tinker; the list of pages is private
+  (=private/site-pages.pl=).
+- *Anonymous review*: material tied to a submitted paper stays in
+  =private/= (not under version control) until the decision; see
+  =private/NOTES.org=. Nothing that names the paper, its journal or its
+  author's argument goes into the repository, the query builder or the
+  blog page meanwhile.
+- 173 tests (=make test=), run under SWI-Prolog 9.0.4 and 10.0.1.
+- Deployed on the server (g4-mic.vidal-rosset.net, same path as the local
+  mirror): 0.12.1 on 2026-10-16 (=nkt/nkt.pl= and the line
+  =:- ['nkt/nkt.pl'].= in =prover_loader.pl=; backup
+  =prover_loader.pl.bak-2026-10-16=). The links of the blog page work.
+- Query builder =web/composer.html= and =nkt_page/0= (0.13.0); banner
+  link in SWI-Tinker by =tinker/tinker-banner.patch=.
+- Blog page "A temporal logic prover from Volpe's work" (Org, English),
+  written 2026-10-16, with =nkt-references.bib= to merge into blog.bib.
+
+* Decisions
+
+- *Notation.* Tense operators P, F, G, H primitive, in bold in LaTeX and
+  in rule labels; ∧ primitive; ¬A := A → ⊥. ASCII: =~ & | => # |-=.
+- *Trees.* Unsigned (=b : φ=, =b : ¬φ=), never T/F (Joseph: "de loin").
+  Rules named as in Copeland: (¬¬), (∧), (¬∧), (→), (¬→), (F), (¬F), ...
+- *Images.* Either the rendering is perfect or only the source is given:
+  no MathJax rendering of trees (qtree source in Tinker; compiled SVG on
+  the site, by LaTeX itself).
+- *Systems by name*, directly in the options: =kt= (no condition on <, as
+  in Lemmon, Copeland, Volpe), =k4t= (transitive), =kl= (Volpe's Kl =
+  Venema's Lin), =linq= (Lin.Q, the logic of ℚ). Conditions =trans=,
+  =ser_r=, =ser_l=, =ser=, =dens= combine freely: they are independent
+  and compatible (ℚ satisfies them all). Beware: in Venema's chapter Kt
+  already includes transitivity.
+- *Rules and frames as data.* Relational rules in the table =geo_rule/2=
+  (premisses, branches with discharged relational assumptions,
+  eigenlabels); frame conditions as a list read by the trees and by the
+  model checker. A modal module adds lines to both.
+- *Work locally first*; the remote server is updated only with the final
+  version.
+- *English* for code comments, README, and the blog page.
+
+* Next (in order)
+
+1. *Done 2026-10-16*: query builder (=web/composer.html=), =nkt_page/0=
+   (=_ := open(URL, "_blank")=, library(wasm); the dotted form
+   =window.open(...)= failed under swipl-wasm), banner patch, blog page.
+   To check in Joseph's Tinker: =nkt_page.= opens the tab (pop-up
+   blockers?).
+2. *Placement rule*: what depends on the version of the prover lives with
+   the prover (repository, then =demos/tinker/nkt/= on the mirror and on
+   the server); commentary lives on the blog and links to it.
+3. *Blog*: references merged into blog.bib on 2026-10-16 (11 references
+   rendered). With Joseph's org-ref: cite as =[[cite:&key]]=, never in a
+   table; plain UTF-8 accents (no =\`o=); one-line fields. Segerberg 1970
+   checked on the original (Theoria 36, pp. 301-322). Venema 2001 checked
+   against the Crossref record of its DOI 10.1002/9781405164801.ch10
+   (pp. 203-223).
+3b. *Done 2026-10-16*: the derivations of Volpe's chapter 4 are tests
+   (=tests/test_volpe.pl=, 18 tests); all found with Volpe's rules in
+   Volpe's order (CONN_R after the change of conn< in 0.13.3). 0.13.3
+   deployed (local mirror and server); blog page published on
+   2026-10-16. Joseph's publish.el now keeps the drafts listed in
+   ~/.rsync-exclude-blog out of index.org, the section pages and
+   sitemap.xml (one list for rsync and for the indexes).
+3c. *Query builders* (2026-10-17): shared core =composer/= at the root of
+   the repository (=composer.css=, =composer.js=, =lz-string.min.js=);
+   G4+ builder =composer/g4.html= (+ =g4.js=, translation to G4+
+   syntax: a sequent P1, P2 ⊢ C becomes (P1 & P2) => C, because
+   =prove([P] > [C])= is wrongly routed to nanoCoP in G4+ 1.4; operators
+   are spaced, since Prolog glues ]:? or =>~ into one atom); the nkt
+   builder uses the core; =nkt/tinker/deploy-composer.sh= installs them
+   and updates the banner. The modal builder will use the same core.
+3d. *Modal module, step 1 done (2026-10-17, 0.14.0)*: =nkm/2= on the
+   core of nkt (choice of Joseph: nkt first, G4+ by translation next).
+   Next steps: (a) the standard translation into G4+ (formula + frame
+   axioms -> FOL problem), which also gives the logic level (minimal,
+   intuitionistic, classical: Simpson's IK, to be checked in his thesis,
+   ch. 3) — G4+ 1.4 proves K, T, B, D, dualities in minimal logic, and
+   4 and 5 only through nanoCoP (to look at); (b) S4.3 and other
+   connected systems; (c) a blog page on modal logic.
+3e. *Fitch's style for modal proofs (2026-10-17, 0.15.0)*, at Joseph's
+   request ("on ne retrouve pas le Box en marge"), as a mix he approved:
+   Fitch 1952's strict subproofs (□ in the margin) with the worlds kept as
+   flags and labels, because they show the correspondence with the
+   temporal logics. The derivation is rewritten before printing
+   (=strict_proof/2=: trans + □E -> R4 and R□, refl + □E -> □E) and the
+   result checked. Fitch stops at S4: sym and eucl stay as relational
+   subproofs. =fitch(labelled)= keeps the old presentation. The □ is in
+   the margin (Joseph: "le Box ne doit-il pas être dans la marge et pas
+   dans le drapeau?"): Klüwer's =\fitchmodalh{\Box}=, taught to the
+   SVG renderer of tinker.html (inline script, parseFitchLine and
+   generateFitchSVG) by =tinker/fitch-modal-patch.py=.
+3f. *Open (2026-10-17)*: a modal sequent calculus. Joseph does not want a
+   native G3K beside G4 ("faire du G3K natif alors qu'on a du G4 me
+   chiffonne"). Tested on a copy of G4+ 1.4: the standard translations of
+   4 and 5 are valid in minimal logic, but G4+ fails ("Failed to prove"
+   at the iteration limit 4; "Undetermined" at 5, 6, 8, the bound of one
+   million inferences reached): the frame condition as a universal axiom
+   with three variables makes the instantiations explode; T passes in
+   minimal logic. Leads, nothing decided: (a) frame conditions as
+   geometric rules for R inside G4+ (Negri's axioms as rules, G4 not G3);
+   (b) G4-style modal calculi (Iemhoff; van der Giessen and Iemhoff) — to
+   check in the literature; (c) Otten's nanoCoP-M 2.0 (D, T, S4, S5,
+   classical, prefixes) as an independent check of nkm, as nanoCoP is for
+   G4+. 0.14.0 and 0.15.0 committed together (aa0d199, branch nkt).
+3g. *g4m and ∨ primitive (2026-10-18)*. Design note
+   =doc/g4-modal-design.org= (Simpson's labelled calculus, Dyckhoff's
+   split of L→, Iemhoff's L□→, frame conditions as a closure; Negri's
+   G3K at the classical level, replaced in 0.17.2 by G4 + IP as in G4+);
+   prototype =g4m/g4m.pl= compared with nkm
+   in =doc/g4m-vs-nkm.org=: same verdicts on 57 cases, g4m faster and
+   giving the logical level. Joseph's decision: keep nkm for natural
+   deduction and countermodels, g4m for proofs and levels. First step
+   done: ∨ primitive in nkt (0.16.0). Integration (0.17.0), as Joseph
+   decided: name "G4m" in the text (the article explains it is G4+ for
+   modal logic), file =g4m.pl=; G4+'s rule names except for the modal
+   rules; a separate file loaded by =prover_loader.pl= (simplest to
+   deploy), the filiation stated in the comments and the article. Next:
+   the blog article on modal logic (G4m, nkm, Fitch's strict subproofs).
+4. *Modal module* (decided): a separate module beside =nkt=, sharing a
+   common core (labeled formulas, =geo_rule= table, frame conditions,
+   unsigned trees, model checker):
+   - labeled natural deduction for modal logic (Simpson, Viganò): □I, □E,
+     ◇I, ◇E, with T, B, 4, 5, D and their combinations (K, D, T, B, K4,
+     K5, KD45, S4, S5, S4.3 ...); names usable as options, as for tense
+     logic; the frame conditions closed under implication (T gives D,
+     T + 5 gives S5, ...) to help the search;
+   - then a labeled sequent calculus in Negri's style (G3K, "Proof
+     analysis in modal logic", 2005): the =geo_rule= table is already her
+     scheme of geometric rules; bussproofs output as G4+; termination
+     with loop checks (Negri's bounds for K, T, S4);
+   - tests: the axioms of each system, inclusions, separating
+     countermodels.
+5. *Later.*
+   - Discrete time (relation ⊳, rules lin⊳, base<, discr<, split<;
+     Volpe's derivation of DISCR_R, fig. 4.4), for the Diodorus/Prior
+     work: Diodorean necessity □A := A ∧ GA gives S4.3 on dense time and
+     S4.3.1 on discrete time. Countermodels with ⊳ need care (immediate
+     successor inside clusters). First/last point (FIRST, FINAL) would
+     exclude ser_l/ser_r: refuse incompatible combinations with a
+     message.
+   - Volpe's N'(Kl) with an explicit relational theory (section 4.3):
+     normalization, subformula property; would also let conn< transport
+     relational formulas (a known limit: one instance of the schema
+     =three= in =tests/linear_cases.pl= is not proved).
+   - The Master Argument (Diodorus, Prior) as a test set.
+   - Merge the =nkt= branch into =main=; deploy =nkt.pl=,
+     =prover_loader.pl= and the site pages on the remote server; =make
+     site ARTICLE_URL=...= with the final URL of the blog page.
+
+* Notes for development
+
+- Test under SWI-Prolog 10 as well as 9: SWI-Prolog 10 may index a
+  predicate on another argument than the first and leave choicepoints
+  (fixed in 0.11.2 by looking up =geo_rule/2= by name only).
+  =make test SWIPL=/path/to/swipl-10= runs the suite with another binary.
+- The proof search has an inference bound (=inferences=, default
+  30 000 000): with ser_R, ser_L or dens< a failing search creates new
+  points; time limits are not reliable in SWI-Tinker (WebAssembly).
+- G4+ and nanoCoP declare global operators; =nkt.pl= declares the
+  standard ones locally (=tests/host_ops.pl= checks loading after G4+).
+- Org's LaTeX preview of a qtree block: =#+LATEX_HEADER: \usepackage{qtree}=
+  and =(setq org-preview-latex-default-process 'dvisvgm)= (dvipng drops
+  the branch lines drawn by pict2e).
+- The local Tinker is an exact mirror of the server (same path
+  =/usr/local/wasm/swipl-10.0.1/src/wasm/demos/tinker=, same SWI-Prolog
+  10.0.1): test locally, then copy to the server unchanged
+  (=ssh joseph@51.159.52.96=). =server.pl= serves =demos/tinker= under
+  =/wasm/=, so =demos/tinker/nkt/X= is at =/wasm/nkt/X=.
+- Commands for Joseph: always chained with =&&=; the archive is unpacked
+  at the root of =~/Dropbox/G4plus=; emacs only, never nano or vi.

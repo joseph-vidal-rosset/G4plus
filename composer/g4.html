@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>G4+ — propositional and first-order logic</title>
+<link rel="stylesheet" href="composer.css">
+</head>
+<body>
+<a class="home" href="https://vidal-rosset.net/" title="Back to vidal-rosset.net"><img src="../owl.png" alt="Owl: back to vidal-rosset.net" width="40" height="40"></a>
+<main>
+<nav class="builders">Query builders: <b>propositional and first-order logic (G4+)</b> · <a href="modal.html">modal logic (G4m, nkm)</a> · <a href="../nkt/composer.html">temporal logic (Volpe)</a></nav>
+<h1>G4+ — a prover for propositional and first-order logic</h1>
+<p class="sub">Minimal, intuitionistic and classical logic, in Dyckhoff's contraction-free sequent calculus G4, with Otten's nanoCoP as a validity check. Write a formula or a sequent, and run it in SWI-Tinker.</p>
+
+<div class="panel">
+  <label class="title" for="seq">Formula or sequent</label>
+  <div class="symbols"><span>insert:</span>
+    <button type="button" data-s="¬" title="negation (~)">¬</button>
+    <button type="button" data-s=" ∧ " title="conjunction (&amp;)">∧</button>
+    <button type="button" data-s=" ∨ " title="disjunction (|)">∨</button>
+    <button type="button" data-s=" → " title="conditional (=&gt;)">→</button>
+    <button type="button" data-s=" ↔ " title="biconditional (&lt;=&gt;)">↔</button>
+    <button type="button" data-s="⊥" title="falsum (#)">⊥</button>
+    <button type="button" data-s=" ⊢ " title="turnstile (|-): premisses on the left, separated by commas">⊢</button>
+    <button type="button" data-s="∀x " title="for every x (![x]:)">∀x</button>
+    <button type="button" data-s="∃x " title="for some x (?[x]:)">∃x</button>
+    <button type="button" data-s=" = " title="equality">=</button>
+  </div>
+  <input id="seq" type="text" spellcheck="false" autocomplete="off"
+         value="((p → q) → p) → p">
+  <div class="hint">A formula, or premisses separated by commas, then ⊢ and a conclusion. Use lowercase letters for propositions, predicates, constants and variables; put the scope of a quantifier in parentheses: <code>∀x (s(x) → m(x))</code>. ASCII also works: <code>~ &amp; | =&gt; &lt;=&gt; # ![x]: ?[x]: |-</code>.</div>
+  <div class="warn" id="warn"></div>
+
+  <label class="title">Command</label>
+  <div class="choices">
+    <label title="proofs in sequent calculus and natural deduction"><input type="radio" name="cmd" value="prove" checked> prove: show the proofs</label>
+    <label title="only the verdict and the logic"><input type="radio" name="cmd" value="decide"> decide: valid or not, and in which logic</label>
+  </div>
+
+  <div id="query"></div>
+  <div class="actions">
+    <button type="button" id="run">Run in SWI-Tinker</button>
+    <button type="button" id="copy">Copy the query</button>
+    <select id="examples" aria-label="Examples">
+      <option value="">Examples…</option>
+    </select>
+  </div>
+</div>
+
+<h2>How to read the answer</h2>
+<p>G4+ tries minimal logic first, then intuitionistic logic, then classical logic, and names the weakest of the three in which the formula is valid. With <code>prove</code>, it gives the proof in the sequent calculus G4 and in natural deduction, as a tree and in Fitch style; in SWI-Tinker, press <b>Ctrl-M</b> to see them rendered. A biconditional is proved in both directions, each in its own logic. A sequent P<sub>1</sub>, P<sub>2</sub> ⊢ C is sent to G4+ as the formula (P<sub>1</sub> ∧ P<sub>2</sub>) → C. Formulas with equality or function symbols are proved by nanoCoP alone, as a connection proof. If no proof is found, G4+ reports it with an SZS status.</p>
+<table>
+<tr><th>logic</th><th>what it adds</th><th>example</th></tr>
+<tr><td>minimal</td><td>the rules for →, ∧, ∨, ∀, ∃, with ¬A as A → ⊥</td><td>(p → q) → (¬q → ¬p)</td></tr>
+<tr><td>intuitionistic</td><td>ex falso: ⊥ → A</td><td>¬p → (p → q)</td></tr>
+<tr><td>classical</td><td>excluded middle, or double negation elimination</td><td>((p → q) → p) → p</td></tr>
+</table>
+
+<footer>
+G4+, by Joseph Vidal-Rosset, after Roy Dyckhoff's contraction-free sequent calculi (G4ip) and Jens Otten's nanoCoP.
+In SWI-Tinker, <code>help.</code> lists the commands and <code>examples.</code> gives a few formulas.
+</footer>
+</main>
+
+<script src="lz-string.min.js"></script>
+<script src="composer.js"></script>
+<script src="g4.js"></script>
+<script>
+(function () {
+  "use strict";
+  var seq = document.getElementById("seq");
+  var warn = document.getElementById("warn");
+  function command() { return document.querySelector("input[name=cmd]:checked").value; }
+  function example(group, label, text) {
+    return { group: group, label: label, apply: function () {
+      seq.value = text;
+      document.querySelector("input[name=cmd][value=prove]").checked = true;
+    } };
+  }
+  var P = "Propositional logic", Q = "First-order logic";
+  Composer.init({
+    tinker: "https://g4-mic.vidal-rosset.net/wasm/tinker",
+    query: function () {
+      warn.textContent = G4.capitals(seq.value)
+        ? "Capital letters are read by Prolog as variables: write p, q, s(x), a, b …" : "";
+      return G4.query(seq.value.trim(), command());
+    },
+    examples: [
+      example(P, "Contraposition (minimal logic)", "(p → q) → (¬q → ¬p)"),
+      example(P, "Ex falso (intuitionistic logic)", "⊥ → p"),
+      example(P, "Excluded middle (classical logic)", "p ∨ ¬p"),
+      example(P, "Its double negation (minimal logic)", "¬¬(p ∨ ¬p)"),
+      example(P, "Peirce's law (classical logic)", "((p → q) → p) → p"),
+      example(P, "Double negation elimination (classical logic)", "¬¬p → p"),
+      example(P, "De Morgan, both directions", "¬(p ∧ q) ↔ (¬p ∨ ¬q)"),
+      example(P, "Modus ponens, as a sequent", "p → q, p ⊢ q"),
+      example(Q, "Instantiation: ∀x p(x) → p(a)", "∀x p(x) → p(a)"),
+      example(Q, "From ∀ to ∃", "∀x p(x) → ∃x p(x)"),
+      example(Q, "∃∀ implies ∀∃", "∃x∀y r(x,y) → ∀y∃x r(x,y)"),
+      example(Q, "Barbara, as a sequent", "∀x (m(x) → p(x)), ∀x (s(x) → m(x)) ⊢ ∀x (s(x) → p(x))"),
+      example(Q, "¬∀ implies ∃¬ (classical logic)", "¬∀x p(x) → ∃x ¬p(x)"),
+      example(Q, "The drinker paradox (classical logic)", "∃y (d(y) → ∀x d(x))"),
+      example(Q, "Equality is symmetric (nanoCoP)", "∀x∀y (x = y → y = x)")
+    ]
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+    1   b : ¬(PQ ∧ FQ)                            premiss
+    2   d < b                                     premiss
+    3   b < c                                     premiss
+    4   b : ¬¬Q                                   denied conclusion
+    5   d < c                                     trans 2, 3
+    6   b : Q                                     ¬¬ 4
+    ├─ 7   b : ¬PQ                                ¬∧ 1
+    │  8   d : ¬Q                                 ¬P 7, 2
+    │  ○  open branch: countermodel
+    └─ 9   b : ¬FQ                                ¬∧ 1
+       10  c : ¬Q                                 ¬F 9, 3
+       ○  open branch: countermodel

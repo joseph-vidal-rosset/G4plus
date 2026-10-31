@@ -11,6 +11,8 @@
 % :- [o_driver].
 % Load the test suite
 :- ['test_suite.pl'].
+% Load the N(Kt)/N(Kl) prover (module nkt: nkt/1, nkt/2, ...)
+:- ['nkt/nkt.pl'].
 
 % =========================================================================
 % Verify that required predicates exist
