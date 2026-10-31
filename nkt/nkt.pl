@@ -1427,6 +1427,10 @@ rule_name(text, orE, '∨E').
 rule_name(text, trans, 'trans<').
 rule_name(text, conn(_, _), 'conn<').
 rule_name(M, geo(Name, _), S) :- geo_name(M, Name, S).
+rule_name(text, diaT, '◇I, refl').
+rule_name(text, boxT, '□E, refl').
+rule_name(latex, diaT, '{\\Diamond}\\mathrm{I},\\ \\mathrm{refl}').
+rule_name(latex, boxT, '{\\Box}\\mathrm{E},\\ \\mathrm{refl}').
 rule_name(latex, impI, '{\\to}\\mathrm{I}').
 rule_name(latex, impE, '{\\to}\\mathrm{E}').
 rule_name(latex, botE, '{\\bot}\\mathrm{E}').
@@ -1467,9 +1471,30 @@ rule_label(M, R, Ms, S) :-
     ;   Ms = [K] -> format(atom(S), '~w, ~w', [N, K])
     ;   S = N ).
 
+% tree_view(+P0, -P): in the modal language, the tree shows refl as in
+% G4m (L◇→ refl): a refl whose assumption w R w only serves ◇I (or □E)
+% at w is not displayed as an assumption discharged by a repeated line,
+% but as the rule ◇I, refl (□E, refl), i.e. diaT (boxT). The proof was
+% checked before display; diaT and boxT are accepted by the checker.
+% As in the Fitch presentation, a node whose conclusion is already derived
+% below it from no more assumptions is replaced by that derivation.
+tree_view(P0, P) :- ( modal -> refl_proof(P0, P) ; P = P0 ).
+
+refl_proof(rule(R, C, Ps0, Ms), P) :- !,
+    maplist(refl_proof, Ps0, Ps),
+    refl_node(rule(R, C, Ps, Ms), P).
+refl_proof(lemma(N, C, P0), lemma(N, C, P)) :- !, refl_proof(P0, P).
+refl_proof(P, P).
+
+refl_node(rule(geo(refl, [A]), C, [Sub0], [M]), P) :- !,
+    rw_refl(Sub0, A, M, Sub),
+    (   mark_used(Sub, M) -> P = rule(geo(refl, [A]), C, [Sub], [M]) ; P = Sub ).
+refl_node(P0, P) :- shortcut(P0, P).          % a detour made useless: drop it
+
 % ---- text ------------------------------------------------------------------
 
-nkt_text(P) :-
+nkt_text(P0) :-
+    tree_view(P0, P),
     text_block(P, Lines),
     forall(member(L, Lines), (write('    '), write(L), nl)).
 
@@ -1540,7 +1565,8 @@ transpose_rows([B|Bs], Rows) :-
 nkt_latex(P) :-
     nkt_latex_string(P, S), write(S).
 
-nkt_latex_string(P, S) :-
+nkt_latex_string(P0, S) :-
+    tree_view(P0, P),
     with_output_to(string(S0), (writeln('\\begin{prooftree}'), buss(P), writeln('\\end{prooftree}'))),
     S = S0.
 
@@ -1901,6 +1927,12 @@ fl_item(M, I, S) :- fmt_item(M, I, S).
 
 fitch_just(_, pr, 'PR') :- !.
 fitch_just(_, as, 'AS') :- !.
+fitch_just(M, j(R, Refs), S) :-
+    memberchk(R, [diaT, boxT]), !,                % ◇I 2, refl  /  □E 2, refl
+    fitch_rule(M, R, RN),
+    maplist([X, T]>>( X = I-J -> format(atom(T), '~w-~w', [I, J]) ; T = X ), Refs, Ts),
+    atomic_list_concat(Ts, ',', RS),
+    format(atom(S), '~w ~w, refl', [RN, RS]).
 fitch_just(M, j(R, Refs), S) :-
     fitch_rule(M, R, RN),
     maplist([X, T]>>( X = I-J -> format(atom(T), '~w-~w', [I, J]) ; T = X ), Refs, Ts),
