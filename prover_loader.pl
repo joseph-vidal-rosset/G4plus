@@ -6,13 +6,10 @@
 % =========================================================================
 
 % Load the main prover
-
 :- ['g4mic_nanocop.pl'].
 % :- [o_driver].
 % Load the test suite
 :- ['test_suite.pl'].
-% Load the N(Kt)/N(Kl) prover (module nkt: nkt/1, nkt/2, ...)
-:- ['nkt/nkt.pl'].
 
 % =========================================================================
 % Verify that required predicates exist
@@ -32,3 +29,6 @@
         fail
     )
 )).
+:- ['nkt/nkt.pl'].
+% Load G4m, G4+ for modal logic (module g4m), used by nkm
+:- ['g4m/g4m.pl'].

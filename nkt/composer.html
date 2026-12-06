@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nkt — temporal logic prover</title>
+<link rel="stylesheet" href="../composer/composer.css">
+</head>
+<body>
+<a class="home" href="https://vidal-rosset.net/" title="Back to vidal-rosset.net"><img src="../owl.png" alt="Owl: back to vidal-rosset.net" width="40" height="40"></a>
+<main>
+<nav class="builders">Query builders: <a href="../composer/g4.html">propositional and first-order logic (G4+)</a> · <a href="../composer/modal.html">modal logic (G4m, nkm)</a> · <b>temporal logic (Volpe)</b></nav>
+<h1>nkt — a prover for temporal logic</h1>
+<p class="sub">Countermodels and derivations in Volpe's labeled natural deduction systems N(K<sub>t</sub>), N(K<sub>l</sub>) and their extensions. Write a sequent, choose a system, and run it in SWI-Tinker.</p>
+
+<div class="panel">
+  <label class="title" for="seq">Sequent</label>
+  <div class="symbols"><span>insert:</span>
+    <button type="button" data-s="¬" title="negation (~)">¬</button>
+    <button type="button" data-s="∧" title="conjunction (&amp;)">∧</button>
+    <button type="button" data-s="∨" title="disjunction (|)">∨</button>
+    <button type="button" data-s="→" title="conditional (=&gt;)">→</button>
+    <button type="button" data-s=" ↔ " title="biconditional (&lt;=&gt;): a principal one is proved in both directions">↔</button>
+    <button type="button" data-s="⊥" title="falsum (#)">⊥</button>
+    <button type="button" data-s=" ⊢ " title="turnstile (|-)">⊢</button>
+    <button type="button" data-s=" < " title="b &lt; c: b is earlier than c">&lt;</button>
+    <button type="button" data-s=" : " title="b : A: A is true at b">:</button>
+    <button type="button" data-s="P" title="it has been the case that">P</button>
+    <button type="button" data-s="F" title="it will be the case that">F</button>
+    <button type="button" data-s="H" title="it has always been the case that">H</button>
+    <button type="button" data-s="G" title="it will always be the case that">G</button>
+  </div>
+  <input id="seq" type="text" spellcheck="false" autocomplete="off"
+         value="⊢ b : FQ → FFQ">
+  <div class="hint">Premisses separated by commas, then ⊢ and a labeled conclusion. ASCII also works: <code>~ &amp; | =&gt; # |-</code>.</div>
+
+  <label class="title">System</label>
+  <div class="choices" id="systems">
+    <label title="no condition on &lt;"><input type="radio" name="sys" value="kt"> K<sub>t</sub> (minimal)</label>
+    <label title="transitive"><input type="radio" name="sys" value="k4t"> K4<sub>t</sub> (transitive)</label>
+    <label title="transitive and connected"><input type="radio" name="sys" value="kl" checked> K<sub>l</sub> (linear)</label>
+    <label title="linear, no first or last instant, dense"><input type="radio" name="sys" value="linq"> Lin.Q (the rationals)</label>
+  </div>
+
+  <label class="title">Time is also</label>
+  <div class="choices" id="conds">
+    <label title="rule ser_R"><input type="checkbox" value="ser_r"> without a last instant</label>
+    <label title="rule ser_L"><input type="checkbox" value="ser_l"> without a first instant</label>
+    <label title="rule dens&lt;"><input type="checkbox" value="dens"> dense</label>
+  </div>
+
+  <label class="title">Other</label>
+  <div class="choices">
+    <label title="Unicode trees and Fitch proofs instead of LaTeX"><input type="checkbox" id="text"> plain text output</label>
+  </div>
+
+  <div id="query"></div>
+  <div class="actions">
+    <button type="button" id="run">Run in SWI-Tinker</button>
+    <button type="button" id="copy">Copy the query</button>
+    <select id="examples" aria-label="Examples">
+      <option value="">Examples…</option>
+    </select>
+  </div>
+</div>
+
+<h2>How to read the answer</h2>
+<p>The prover first builds a countermodel tree (unsigned, in the style of Jeffrey and Copeland). An open branch gives a countermodel, which is checked, and then no derivation exists. If the tree closes, the prover searches for a derivation in Volpe's system and checks it. In SWI-Tinker, press <b>Ctrl-M</b> to see the derivation as a tree and in Fitch style; the countermodel tree is given as qtree source.</p>
+<table>
+<tr><th>system</th><th>conditions on &lt;</th></tr>
+<tr><td>K<sub>t</sub></td><td>none (Lemmon's minimal tense logic)</td></tr>
+<tr><td>K4<sub>t</sub></td><td>transitive</td></tr>
+<tr><td>K<sub>l</sub></td><td>transitive and connected: linear time (Volpe's N(K<sub>l</sub>))</td></tr>
+<tr><td>Lin.Q</td><td>linear, without first or last instant, dense: the logic of the rationals</td></tr>
+</table>
+<p class="hint">The three extra conditions can be added to any system; they are independent and compatible.</p>
+
+<footer>
+nkt, by Joseph Vidal-Rosset, after M. Volpe, <i>Labeled Natural Deduction for Temporal Logics</i> (PhD thesis, Verona, 2010).
+In SWI-Tinker, <code>nkt_help.</code> lists all the options; <code>nkt_page.</code> opens this page.
+Inspired by Wolfgang Schwarz's <a href="https://www.umsu.de/trees/">Tree Proof Generator</a>.
+</footer>
+</main>
+
+<script src="../composer/lz-string.min.js"></script>
+<script src="../composer/composer.js"></script>
+<script>
+(function () {
+  "use strict";
+  var EXAMPLES = [
+    ["Density, Volpe's derivation of DENS", "⊢ b : FQ → FFQ", "kl", ["dens"]],
+    ["The same in K_l: refuted", "⊢ b : FQ → FFQ", "kl", []],
+    ["Unbounded but not dense: clusters", "⊢ x : FQ → FFQ", "kl", ["ser_r", "ser_l"]],
+    ["No last instant: SER_R", "⊢ b : F(A ∨ ¬A)", "kl", ["ser_r"]],
+    ["The axiom A → GPA of K_t", "⊢ b : Q → GPQ", "kt", []],
+    ["Transitivity: GA → GGA", "⊢ x : GQ → GGQ", "k4t", []],
+    ["Linearity: PFQ → Q ∨ PQ ∨ FQ", "⊢ x : PFQ → Q ∨ PQ ∨ FQ", "kl", []],
+    ["The start of ω: ¬(F⊤ ∧ GF⊤) refuted", "⊢ x : ¬(F¬⊥ ∧ GF¬⊥)", "kl", []],
+    ["Past density: PQ → PPQ", "⊢ b : PQ → PPQ", "kl", ["dens"]],
+    ["The D axiom: GQ → FQ without a last instant", "⊢ b : GQ → FQ", "kl", ["ser_r"]],
+    ["With premisses: FQ, GR ⊢ F(Q ∧ R)", "b : FQ, b : GR ⊢ b : F(Q ∧ R)", "kl", []],
+    ["A countermodel in linear time", "b : ¬(PQ ∧ FQ), d < b, b < c ⊢ b : ¬Q", "kl", []]
+  ];
+  var seq = document.getElementById("seq");
+  var conds = Array.prototype.slice.call(document.querySelectorAll("#conds input"));
+  var text = document.getElementById("text");
+
+  function system() { return document.querySelector("input[name=sys]:checked").value; }
+  function quote(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
+  // Lin.Q has every condition: the check boxes are then ticked and locked
+  function lock() {
+    var lin = system() === "linq";
+    conds.forEach(function (c) {
+      c.disabled = lin; if (lin) c.checked = true;
+      c.parentNode.className = lin ? "off" : "";
+    });
+  }
+
+  Composer.init({
+    tinker: "https://g4-mic.vidal-rosset.net/wasm/tinker",
+    query: function () {
+      lock();
+      var sys = system(), opts = [];
+      if (sys !== "kt") opts.push(sys);
+      if (sys !== "linq") conds.forEach(function (c) { if (c.checked) opts.push(c.value); });
+      if (text.checked) opts.push("output(text)");
+      var o = opts.length === 0 ? "kt" : opts.length === 1 ? opts[0] : "[" + opts.join(", ") + "]";
+      return "nkt(" + quote(seq.value.trim()) + ", " + o + ").";
+    },
+    onChange: function (el) {
+      if (el.name === "sys" && system() !== "linq") conds.forEach(function (c) { c.checked = false; });
+    },
+    examples: EXAMPLES.map(function (ex) {
+      return { label: ex[0], apply: function () {
+        seq.value = ex[1];
+        document.querySelector("input[name=sys][value=" + ex[2] + "]").checked = true;
+        conds.forEach(function (c) { c.checked = ex[3].indexOf(c.value) >= 0; });
+      } };
+    })
+  });
+})();
+</script>
+</body>
+</html>

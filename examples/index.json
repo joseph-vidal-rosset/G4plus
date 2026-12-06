@@ -1,13 +1,17 @@
-[ { "name": "scasp.pl",
-    "comment": "Load s(CASP) with a simple demo"
+[
+  { "name": "g4mic_nanocop.pl",
+    "comment": "Automated prover for minimal, intuitionistic and classical FOL in sequent calculus and natural deduction"
   },
-  { "name": "html.pl",
-    "comment": "Illustrate interacting with the browser"
+     { "name": "dirseq_Fitting_proof.pl",
+       "comment": "A very efficient sequent calculus prover for classical propositional logic, provinding LaTeX Proofs"
+  },    
+    { "name": "prop_tableau.pl",
+      "comment": "Based on Fitting's dirseq.pl, a very efficient prover for classical propositional logic based"
   },
-  { "name": "chat80.pl",
-    "comment": "Run CHAT80 in the browser"
-  },
-  { "name": "bench.pl",
-    "comment": "Load \"van Roy\" benchmark suite from GitHub"
+    { "name": "fCube-4.1-verbose.pl",
+    "comment": "An efficient prover for Intuitionistic propositional Logic"
+    },
+    { "name": "core_logic_is_not_paraconsistent.pl",
+    "comment": "A Proof in Prolog that Core logic is not Paraconsistent"
   }
 ]
