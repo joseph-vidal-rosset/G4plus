@@ -7,6 +7,9 @@
 %%
 %% Enhanced with i.e. annotations for readability
 %% by J. Vidal-Rosset & Claude/Anthropic, April 2026
+%% Fix (6 Dec 2026): variable names in i.e. lines -- matrix and names
+%% kept with b_setval/2 (assert/1 copied them), == instead of
+%% unification in ie_write_term_clean/1, portray_clause-style names
 %%
 %% Usage:   nanocop_proof(M,P). % where M is a non-clausal matrix,
 %%                              %  P is the (non-clausal) connection
@@ -17,8 +20,13 @@
 
 
 :- assert(proof(leantptp)). % compact, connect, leantptp, readable
-:- dynamic(ie_matrix/1).
-:- dynamic(ie_varmap/1).
+
+% The matrix and the variable names are kept in backtrackable global
+% variables (b_setval/2), NOT in asserted facts: assert/1 copies its
+% argument, and the copy would no longer share its variables with the
+% proof, so variables could not be identified by name.
+ie_matrix(Mat)  :- catch(b_getval(ie_matrix, Mat), _, fail).
+ie_varmap(VM)   :- catch(b_getval(ie_varmap, VM), _, fail).
 
 
 %%% output of nanoCoP proof
@@ -70,11 +78,9 @@ nanocop_leantptp_proof(Mat,Proof) :-
 nanocop_readable_proof(Mat,Proof) :-
     write('------------------------------------------------------'),
     nl,
-    retractall(ie_matrix(_)),
-    assert(ie_matrix(Mat)),
+    b_setval(ie_matrix, Mat),
     ie_build_varmap(Mat, VarMap),
-    retractall(ie_varmap(_)),
-    assert(ie_varmap(VarMap)),
+    b_setval(ie_varmap, VarMap),
     write_explanations,
     write('Proof:'), nl,
     write('------'), nl,
@@ -346,7 +352,10 @@ ie_write_lit_or_sub(E) :-
 
 ie_write_term_clean(T) :-
     var(T), !,
-    ( ie_varmap(VM), member(T-Name, VM) -> write(Name) ; write(T) ).
+    (   ie_varmap(VM), member(V-Name, VM), V == T   % identity, not unification
+    ->  write(Name)
+    ;   write(T)
+    ).
 ie_write_term_clean(T) :-
     nonvar(T), T =.. ['^', N, Args],
     integer(N), is_list(Args), !,
@@ -418,9 +427,9 @@ ie_write_bindings(_, _).
 %%%   After Otten's "Assume ... is false.", add i.e. line
 %%%   only if the literal needs translation (has Skolem/vars)
 
-ie_write_assume_ie(_I, Lit) :-
+ie_write_assume_ie(I, Lit) :-
     ( ie_needs_translation(Lit) ->
-        write_sp(_I),
+        write_sp(I),
         write('     i.e. Assume '),
         ie_write_assume_neglit(Lit),
         write(' is false.'), nl
@@ -449,18 +458,17 @@ ie_needs_translation(T) :-
 
 ie_build_varmap(Mat, VarMap) :-
     term_variables(Mat, Vars),
-    ie_name_vars(Vars,
-        ['X','Y','Z','W','U','V','A','B','C','D',
-         'X1','Y1','Z1','W1','U1','V1',
-         'X2','Y2','Z2','W2','U2','V2'], VarMap).
+    ie_name_vars(Vars, 0, VarMap).
 
+%   Same naming scheme as portray_clause/1 (A..Z, A1..Z1, A2..),
+%   so that the readable version matches the matrix printed above.
 ie_name_vars([], _, []).
-ie_name_vars([Var|Vs], [Name|Names], [Var-Name|Map]) :-
-    ie_name_vars(Vs, Names, Map).
-ie_name_vars([Var|Vs], [], [Var-GenName|Map]) :-
-    length(Vs, K), N is K + 1,
-    atom_concat('V', N, GenName),
-    ie_name_vars(Vs, [], Map).
+ie_name_vars([V|Vs], N, [V-Name|Map]) :-
+    L is N mod 26, S is N // 26,
+    C is 0'A + L, char_code(Ch, C),
+    (   S =:= 0 -> Name = Ch ; atom_concat(Ch, S, Name) ),
+    N1 is N + 1,
+    ie_name_vars(Vs, N1, Map).
 
 %%% ie_write_fact_ie(+I, +Lit)
 %%%   After "This assumption has been refuted above.",
