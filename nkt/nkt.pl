@@ -72,7 +72,7 @@
 % =========================================================================
 
 :- module(nkt, [ nkt_version/1,
-                 nkt_weakest/1, nkm_weakest/1,
+                 nkt_weakest/1, nkm_weakest/1, nkt_tinker_prove/1,
                  nkt/1, nkt/2, nkt/3,
                  nkm/1, nkm/2, nkm/3, nkm_help/0, nkm_page/0,
                  nkt_parse/3, nkt_parse_lf/2,
@@ -116,6 +116,13 @@
 :- use_module(library(apply)).
 :- use_module(library(ordsets)).
 :- use_module(library(option)).
+% Lambdas (library(yall)) are compiled at load time, as they are anyway
+% when yall is already loaded: a lambda then sees only its parameters and
+% the variables declared in {...}/, so every lambda that uses a variable of
+% its clause declares it.  Without this, the first load ran the lambdas
+% interpreted and a reload (once yall was loaded) compiled them without
+% their variables: the next proof looped.
+:- use_module(library(yall)).
 
 nkt_version('0.17.4').
 
@@ -1027,12 +1034,12 @@ geo_step(G, C, D, rule(geo(Name, Inst), Concl, Ps, [N])) :-
     foldl([X, L0, L1]>>( fresh_label(L0, X), L1 = [X|L0] ), Fresh, Ls0, _),
     C = c(H, R, U, Hi, O),
     geo_used(Name, Inst, Used0), Used1 = [Used0],
-    maplist([rel(A, B), PR]>>memberchk(r(A, B, PR), R), Prems, PPs),
+    maplist({R}/[rel(A, B), PR]>>memberchk(r(A, B, PR), R), Prems, PPs),
     new_mark(N),
     (   G = gbot -> G1 = gbot ; G1 = G ),
     Inst = [Base|_],
     append(Used1, U, U1),
-    maplist([Br, Sub]>>( foldl([Atom, Ci0, Ci]>>assume(Atom, N, Ci0, Ci), Br,
+    maplist({N,H,R,U1,Hi,O,G1,D,Base}/[Br, Sub]>>( foldl({N}/[Atom, Ci0, Ci]>>assume(Atom, N, Ci0, Ci), Br,
                                c(H, R, U1, Hi, O), Cb),
                          prove(G1, Cb, D, Sub0),
                          (   G1 == gbot -> relabel_bot(Sub0, Base, Sub) ; Sub = Sub0 ),
@@ -1179,7 +1186,7 @@ conn_rule(G0, C, D, P) :-
         conn_layer(m(Oth, GL, GF, PO, Ng), S, T, G, asm(lf(GL, GF), Ng), PST-M2, PTS-M3, Peq)
     ;   prove(G, Ceq, D, Peq)
     ),
-    foldl([Mv, In, Out]>>conn_layer(Mv, S, T, G, In, PST-M2, PTS-M3, Out), MsRev, Peq, P).
+    foldl({S,T,G,PST,M2,PTS,M3}/[Mv, In, Out]>>conn_layer(Mv, S, T, G, In, PST-M2, PTS-M3, Out), MsRev, Peq, P).
 
 % one application of conn(From, To) transporting From : F, around Inner
 conn_layer(m(Fr, To, _F, PF, N), S, T, G, Inner, PST-M2, PTS-M3, P) :-
@@ -1246,7 +1253,7 @@ merge_ws([], [], []).
 merge_ws([W|Ws], Out, Ren) :-
     W = tw(R1, R2, N),
     concl(R1, rel(A, _)), concl(R2, rel(_, C)),
-    partition([tw(S1, S2, _)]>>( concl(S1, rel(A, _)), concl(S2, rel(_, C)) ), Ws, Same, Rest),
+    partition({A,C}/[tw(S1, S2, _)]>>( concl(S1, rel(A, _)), concl(S2, rel(_, C)) ), Ws, Same, Rest),
     findall(N2-N, member(tw(_, _, N2), Same), Ren1),
     merge_ws(Rest, Out1, Ren2),
     Out = [W|Out1], append(Ren1, Ren2, Ren).
@@ -1273,7 +1280,7 @@ drop_vacuous(asm(C, N), asm(C, N)).
 drop_vacuous(lemma(Nm, C, P0), lemma(Nm, C, P)) :- clean_proof(P0, P).
 drop_vacuous(rule(R, C, Ps0, Ms0), rule(R, C, Ps, Ms)) :-
     maplist(drop_vacuous, Ps0, Ps),
-    include([M]>>(member(Q, Ps), uses_mark(Q, M)), Ms0, Ms).
+    include({Ps}/[M]>>(member(Q, Ps), uses_mark(Q, M)), Ms0, Ms).
 
 collect_marks(prem(_), L, L).
 collect_marks(asm(_, _), L, L).
@@ -1291,8 +1298,8 @@ renumber(prem(C), _, prem(C)).
 renumber(lemma(N, C, P), _, lemma(N, C, P)).
 renumber(asm(C, N), Map, asm(C, N1)) :- memberchk(N-N1, Map).
 renumber(rule(R, C, Ps0, Ms0), Map, rule(R, C, Ps, Ms)) :-
-    maplist([M, M1]>>memberchk(M-M1, Map), Ms0, Ms),
-    maplist([P0, P1]>>renumber(P0, Map, P1), Ps0, Ps).
+    maplist({Map}/[M, M1]>>memberchk(M-M1, Map), Ms0, Ms),
+    maplist({Map}/[P0, P1]>>renumber(P0, Map, P1), Ps0, Ps).
 
 % =========================================================================
 % 7. INDEPENDENT PROOF CHECKER
@@ -1311,7 +1318,7 @@ check(prem(C), _, C, [prem(C)]).
 check(asm(C, N), _, C, [asm(C, N)]).
 check(lemma(_, C, P), O, C, Open) :- check(P, O, C, Open).
 check(rule(R, C, Ps, Ms), O, C, Open) :-
-    maplist([P, Ci, Oi]>>check(P, O, Ci, Oi), Ps, Cs, Opens),
+    maplist({O}/[P, Ci, Oi]>>check(P, O, Ci, Oi), Ps, Cs, Opens),
     (   rule_ok(R, C, Cs, Ms, O, Opens, Open)
     ->  true
     ;   format('Checker: incorrect application of ~w with conclusion ~w~n', [R, C]),
@@ -1386,10 +1393,10 @@ rule_ok(geo(Name, Inst), C, Cs, Ms, O, Opens, Open) :-
     length(Prems, NP), length(PCs, NP), append(PCs, BCs, Cs), PCs == Prems,
     length(Branches, NB), length(BCs, NB), forall(member(X, BCs), X == C),
     length(POs, NP), append(POs, BOs, Opens),
-    maplist([BO, Br, Rest]>>discharge(BO, Ms, Br, Rest), BOs, Branches, Rests),
+    maplist({Ms}/[BO, Br, Rest]>>discharge(BO, Ms, Br, Rest), BOs, Branches, Rests),
     append(POs, PO), append(Rests, BR),
     append(PO, BR, Open),
-    exclude([V]>>memberchk(V, Fresh), Inst, NonFresh),
+    exclude({Fresh}/[V]>>memberchk(V, Fresh), Inst, NonFresh),
     forall(member(X, Fresh),
            ( \+ ( member(Y, NonFresh), Y == X ),
              \+ item_mentions(C, X),
@@ -1399,7 +1406,7 @@ rule_ok(geo(Name, Inst), C, Cs, Ms, O, Opens, Open) :-
 discharge(Open, [], _, Open).
 discharge(Open, [N], Allowed, Rest) :-
     forall(member(asm(X, M), Open), ( M \== N ; memberchk(X, Allowed) )),
-    exclude([asm(_, M)]>>(M == N), Open, Rest).
+    exclude({N}/[asm(_, M)]>>(M == N), Open, Rest).
 
 label_in_open(X, Open) :-
     member(A, Open), ( A = prem(C) ; A = asm(C, _) ),
@@ -1521,7 +1528,7 @@ text_block(rule(R, C, Ps, Ms), Lines) :-
     block_width(Top, TW), atom_length(CS, CW),
     LW is max(TW, CW),
     OffT is (LW - TW) // 2, OffC is (LW - CW) // 2,
-    maplist([L0, L1]>>pad_left(L0, OffT, L1), Top, Top1),
+    maplist({OffT}/[L0, L1]>>pad_left(L0, OffT, L1), Top, Top1),
     length(Dashes, LW), maplist(=('─'), Dashes), atomic_list_concat(Dashes, DL),
     format(atom(RuleLine), '~w ~w', [DL, Lab]),
     pad_left(CS, OffC, CL),
@@ -1537,7 +1544,7 @@ block_width(Lines, W) :-
 
 normalize_block(Lines, Out) :-
     block_width(Lines, W),
-    maplist([L, L1]>>pad_right(L, W, L1), Lines, Out).
+    maplist({W}/[L, L1]>>pad_right(L, W, L1), Lines, Out).
 
 pad_right(S, W, S1) :-
     atom_length(S, N), K is max(1, W - N),
@@ -1561,7 +1568,7 @@ raise(H, B, B1) :-
 
 transpose_rows([B|Bs], Rows) :-
     length(B, H), numlist(1, H, Is),
-    maplist([I, Row]>>maplist([Bk, X]>>nth1(I, Bk, X), [B|Bs], Row), Is, Rows).
+    maplist({B,Bs}/[I, Row]>>maplist({I}/[Bk, X]>>nth1(I, Bk, X), [B|Bs], Row), Is, Rows).
 
 % ---- bussproofs -----------------------------------------------------------
 
@@ -1672,7 +1679,7 @@ shortcut(P, P).
 mark_used(T, M) :- sub_term(S, T), compound(S), S = asm(_, M0), M0 == M, !.
 
 rw_refl(rule(R, C, Ps0, Ms), A, M, P) :- !,
-    maplist([X, Y]>>rw_refl(X, A, M, Y), Ps0, Ps),
+    maplist({A,M}/[X, Y]>>rw_refl(X, A, M, Y), Ps0, Ps),
     (   R == gE, Ps = [Pb, asm(rel(A, A), M1)], M1 == M
     ->  P = rule(boxT, C, [Pb], [])
     ;   R == fI, Ps = [Px, asm(rel(A, A), M1)], M1 == M
@@ -1683,7 +1690,7 @@ rw_refl(lemma(N, C, P0), A, M, lemma(N, C, P)) :- !, rw_refl(P0, A, M, P).
 rw_refl(P, _, _, P).
 
 rw_trans(rule(R, C, Ps0, Ms), M, P1, P2, P) :- !,
-    maplist([X, Y]>>rw_trans(X, M, P1, P2, Y), Ps0, Ps),
+    maplist({M,P1,P2}/[X, Y]>>rw_trans(X, M, P1, P2, Y), Ps0, Ps),
     (   memberchk(R, [gE, box4]), Ps = [Pb, asm(rel(_, _), M1)], M1 == M
     ->  concl(Pb, lf(_, G)), concl(P1, rel(_, B)),
         P = rule(R, C, [rule(box4, lf(B, G), [Pb, P1], []), P2], [])
@@ -1768,7 +1775,7 @@ fl_rule(geo(Name, Inst), _, Ps, Ms, D, S0, S, Refs) :- !,
     geo(Name, Inst, Fresh, Prems, Branches),
     length(Prems, NP), length(PPs, NP), append(PPs, BPs, Ps),
     fl_prems(PPs, D, S0, S1, Ks),
-    foldl([Br, Sub, Sa-Ra, Sb-Rb]>>( geo_hyps(Br, Fresh, Hs0), strict_hyps(Hs0, Hs),
+    foldl({Fresh,Ms,D}/[Br, Sub, Sa-Ra, Sb-Rb]>>( geo_hyps(Br, Fresh, Hs0), strict_hyps(Hs0, Hs),
                                      fl_sub(Hs, Ms, Fresh, Sub, D, Sa, Sb, IJ),
                                      append(Ra, [IJ], Rb) ),
           Branches, BPs, S1-[], S-Rs),
@@ -1817,7 +1824,7 @@ fl_sub(Hs, Ms, Eig, Sub, D, S0, S, I-J) :-
 
 % the first hypothesis that mentions an eigenlabel carries its flag
 geo_hyps(Atoms, Fresh, Hs) :-
-    foldl([A, H0-F0, H1-F1]>>( member(X, Fresh), \+ memberchk(X, F0), item_mentions(A, X)
+    foldl({Fresh}/[A, H0-F0, H1-F1]>>( member(X, Fresh), \+ memberchk(X, F0), item_mentions(A, X)
                                -> append(H0, [A-X], H1), F1 = [X|F0]
                                ;  append(H0, [A-none], H1), F1 = F0 ),
           Atoms, []-[], Hs-_).
@@ -1843,7 +1850,7 @@ hoist_cands(rule(R, C, Ps, Ms2), Ms, Ls, Cs) :- !,
         ;   Ls1 = Ls
         ),
         append(Ms2, Ms, Ms1),
-        foldl([P, A0, A]>>( hoist_cands(P, Ms1, Ls1, C1), append(A0, C1, A) ), Ps, [], Cs)
+        foldl({Ms1,Ls1}/[P, A0, A]>>( hoist_cands(P, Ms1, Ls1, C1), append(A0, C1, A) ), Ps, [], Cs)
     ).
 hoist_cands(_, _, _, []).
 
@@ -1856,7 +1863,7 @@ eig_label(hI(X), X).
 open_marks(asm(_, M), [M]) :- !.
 open_marks(rule(_, _, Ps, Ms), O) :- !,
     foldl([P, A0, A]>>( open_marks(P, O1), append(A0, O1, A) ), Ps, [], O0),
-    exclude([M]>>memberchk(M, Ms), O0, O).
+    exclude({Ms}/[M]>>memberchk(M, Ms), O0, O).
 open_marks(_, []).
 
 node_labels(P, Ls) :-
@@ -2140,7 +2147,7 @@ tr_build(_, _, _, t([], open)).
 tr_need_option(Need, K, ts(Sig, Rel, Ls, Eqs), opt(Lines, ts(Sig, Rel1, Ls1, Eqs))) :-
     need_option(Need, K, Ls, Eqs, nkt_tcut, opt(New, Edges, RN, Refs, Note)),
     ord_union(Ls, New, Ls1),
-    exclude([E]>>memberchk(E, Rel), Edges, Edges1),
+    exclude({Rel}/[E]>>memberchk(E, Rel), Edges, Edges1),
     Edges1 \== [],
     foldl([E, R0, R1]>>ord_add_element(R0, E, R1), Edges1, Rel, Rel1),
     findall(ln(r(A, B), j(RN, Refs, Note)), member(A-B, Edges1), Lines).
@@ -2364,7 +2371,7 @@ tl_node(T, M0, D, A) :-
     format(atom(Label), '{\\begin{tabular}[t]{rll}~n~w~w\\end{tabular}}', [RowsA, Pad]),
     (   Tail = split(Ts)
     ->  D1 is D + 1, tl_indent(D1, Ind1),
-        maplist([Ti, Ai]>>tl_node(Ti, M, D1, Ai), Ts, As),
+        maplist({M,D1}/[Ti, Ai]>>tl_node(Ti, M, D1, Ai), Ts, As),
         atomic_list_concat(As, Ind1, Kids0),
         format(atom(Kids), '~w~w', [Ind1, Kids0]),
         format(atom(A), '[.~w~w~w]', [Label, Kids, Ind])
@@ -2695,6 +2702,29 @@ nkm(S, Opts, R) :- with_lang(modal, nkt(S, Opts, R)).
 % Code: Claude (Anthropic), for Joseph Vidal-Rosset.
 % -------------------------------------------------------------------------
 nkt_weakest(S) :- with_lang(temporal, weakest(S)).
+
+% nkt_tinker_prove(+Query): prove/1 of the SWI-Tinker demo (examples/nkt.pl),
+% for both languages.  prove("...") finds the weakest system, modal if the
+% text has a modal operator (□ ◇ [] <>) or the relation R, tense otherwise;
+% prove(System:"...") is nkm("...", System) if System names a modal system
+% or condition (k, d, t, b, k4, s4, s5, k5, kd45, kb, refl, sym, eucl),
+% nkt("...", System) otherwise.
+nkt_tinker_prove(Sys:S) :- !,
+    (   modal_system_spec(Sys) -> nkm(S, Sys) ; nkt(S, Sys) ).
+nkt_tinker_prove(S) :-
+    (   modal_text(S) -> nkm_weakest(S) ; nkt_weakest(S) ).
+
+modal_system_spec(Sys) :-
+    (   is_list(Sys) -> member(X, Sys) ; X = Sys ),
+    atom(X), memberchk(X, [k, d, t, b, k4, s4, s5, k5, kd45, kb, refl, sym, eucl]), !.
+
+modal_text(S) :-
+    atom_string(A, S),
+    (   member(M, ['□', '◇', '[]', '<>']), sub_atom(A, _, _, _, M)
+    ->  true
+    ;   atom_codes(A, Cs), append(_, [C1, 0'R, C2|_], Cs),
+        \+ code_type(C1, alnum), \+ code_type(C2, alnum)
+    ), !.
 nkm_weakest(S) :- with_lang(modal, weakest(S)).
 
 weakest_systems(Ss) :- ( modal -> Ss = [k, d, t, b, k4, s4, s5] ; Ss = [kt, k4t, kl, linq] ).

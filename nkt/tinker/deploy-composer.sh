@@ -76,14 +76,14 @@ PYEOF
     fi
     python3 "$(dirname "$0")/b2b-tinker-patch.py" "$T/tinker.html"
 fi
-# nkt and nkm (nkt/nkt.pl): two demos of the SWI-Tinker menu, the tense
-# one (examples/nkt.pl) and the modal one (examples/nkm.pl), whose prove/1
-# finds the weakest system; no longer loaded at start by prover_loader.pl
+# nkt and nkm (nkt/nkt.pl): one demo of the SWI-Tinker menu
+# (examples/nkt.pl), for tense and modal logic, whose prove/1 finds the
+# weakest system; nkt is no longer loaded at start by prover_loader.pl
 # (G4m, used by nkm, still is)
 if [ -f nkt/nkt.pl ]; then
     mkdir -p "$T/examples"
     cat nkt/nkt.pl nkt/tinker_demo_nkt_tail.pl > "$T/examples/nkt.pl"
-    cat nkt/nkt.pl nkt/tinker_demo_nkm_tail.pl > "$T/examples/nkm.pl"
+    rm -f "$T/examples/nkm.pl"
     python3 - "$T/examples/index.json" <<'PYEOF'
 import json, sys
 p = sys.argv[1]
@@ -91,15 +91,15 @@ try:
     with open(p, encoding="utf-8") as f: ex = json.load(f)
 except FileNotFoundError:
     ex = []
-new = [("nkt.pl", "nkt: tense logic in Volpe's labelled natural deduction (Kt, K4t, Kl, Lin.Q); prove(\"Sequent\") finds the weakest system, then Ctrl-M"),
-       ("nkm.pl", "nkm: modal logic in labelled natural deduction, with G4m (K, D, T, B, K4, S4, S5); prove(\"Formula\") finds the weakest system, then Ctrl-M")]
-added = False
-for name, comment in new:
-    if not any(e.get("name") == name for e in ex):
-        ex.append({"name": name, "comment": comment}); added = True
-if added:
-    with open(p, "w", encoding="utf-8") as f: json.dump(ex, f, indent=2, ensure_ascii=False)
-    print("examples/index.json: nkt and nkm demos added")
+comment = "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one; then Ctrl-M"
+ex1 = [e for e in ex if e.get("name") != "nkm.pl"]
+if not any(e.get("name") == "nkt.pl" for e in ex1):
+    ex1.append({"name": "nkt.pl", "comment": comment})
+for e in ex1:
+    if e.get("name") == "nkt.pl": e["comment"] = comment
+if ex1 != ex:
+    with open(p, "w", encoding="utf-8") as f: json.dump(ex1, f, indent=2, ensure_ascii=False)
+    print("examples/index.json: one demo for tense and modal logic (nkt.pl)")
 PYEOF
     if grep -qF "nkt/nkt.pl" "$T/prover_loader.pl"; then
         cp "$T/prover_loader.pl" "$T/prover_loader.pl.bak-nkt-demo"

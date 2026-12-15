@@ -25,10 +25,6 @@
   },
   {
     "name": "nkt.pl",
-    "comment": "nkt: tense logic in Volpe's labelled natural deduction (Kt, K4t, Kl, Lin.Q); prove(\"Sequent\") finds the weakest system, then Ctrl-M"
-  },
-  {
-    "name": "nkm.pl",
-    "comment": "nkm: modal logic in labelled natural deduction, with G4m (K, D, T, B, K4, S4, S5); prove(\"Formula\") finds the weakest system, then Ctrl-M"
+    "comment": "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one; then Ctrl-M"
   }
 ]
