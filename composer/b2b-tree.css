@@ -1,0 +1,33 @@
+/* BethToBell trees: used by the BethToBell page and by SWI-Tinker (Ctrl-M).
+   Code: Claude (Anthropic), for Joseph Vidal-Rosset. */
+.b2b-tinker { --ink: #1d1d1b; --muted: #666; --line: #d8d4c8; --accent: #7a2b14; }
+.b2b-tinker h4 { margin: 1.2em 0 .3em; }
+.b2b-tinker .b2b-tree mjx-container { margin: 0 !important; }
+/* the trees */
+.b2b-scroll { overflow-x: auto; padding: 6px 0 10px; }
+.b2b-tree { position: relative; display: inline-block; min-width: 100%; text-align: center;
+            font-family: Georgia, "Times New Roman", serif; }
+.b2b-tree svg.edges { position: absolute; top: 0; left: 0; pointer-events: none; overflow: visible; }
+.b2b-tree svg.edges line { stroke: var(--ink); stroke-width: 1; }
+.b2b-tree .node { display: inline-flex; flex-direction: column; align-items: center; vertical-align: top; }
+.b2b-tree .kids { display: flex; flex-direction: row; align-items: flex-start; justify-content: center;
+                  gap: 26px; margin-top: 30px; }
+.b2b-tree .bwrap { display: flex; flex-direction: column; align-items: center; }
+.b2b-tree .wname { font-size: .72em; color: var(--muted); line-height: 1.1; }
+.b2b-tree .block { padding: 1px 6px 2px; }
+.b2b-tree .block.world { border-top: 1.5px solid var(--ink); min-width: 7em; margin-top: 1px; }
+.b2b-tree .ln { white-space: nowrap; line-height: 1.5; border-radius: 3px; padding: 0 3px; }
+.b2b-tree .ln .num { font-size: .72em; color: var(--muted); margin-right: .35em; }
+.b2b-tree .ln .chk { margin-left: .35em; font-size: .9em; }
+.b2b-tree .ln .new { margin-left: .4em; font-size: .72em; color: var(--muted); }
+.b2b-tree .ln .just { margin-left: .45em; font-size: .72em; color: var(--muted); }
+.b2b-tree .ln.trans .f { color: #555; }
+.b2b-tree .ln.src { background: #f3dcb4; }
+.b2b-tree .ln.cur { background: #e9e3d2; }
+.b2b-tree .mark { font-size: 1.05em; line-height: 1.3; }
+.b2b-tree .mark.chosen { color: var(--accent); font-weight: bold; }
+.b2b-tree .mark.limit { color: #8a6d00; }
+.b2b-tree .mark.loop, .b2b-tree .mark.loop_chosen { color: var(--accent); font-weight: bold; }
+.b2b-tree .loopnote { font-size: 0.8em; color: #666; font-style: italic; margin-top: 0.2em; }
+.b2b-tree .kripke .block { background: #fff; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; }
+

@@ -182,6 +182,10 @@
     cursor: not-allowed;
 }
 </style>
+  <!-- BethToBell: Ctrl-M draws the refutation trees -->
+  <link rel="stylesheet" href="composer/b2b-tree.css">
+  <script src="composer/b2b-tree.js"></script>
+  <script src="composer/b2b-tinker.js"></script>
 </head>
 <body>
 
@@ -1313,6 +1317,7 @@ document.addEventListener('keydown', function(event) {
           // Activer MathJax
           console.log('⌨️  Ctrl/Cmd+M: Activating MathJax rendering');
           renderBussproofsWithMathJax();
+          if (window.renderB2BTrees) window.renderB2BTrees();
           mathJaxCurrentlyVisible = true;
           console.log('✅ MathJax rendered - Press Ctrl/Cmd+M again to hide');
         } else {

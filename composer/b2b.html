@@ -11,8 +11,8 @@
 <a class="home" href="https://vidal-rosset.net/" title="Back to vidal-rosset.net"><img src="../owl.png" alt="Owl: back to vidal-rosset.net" width="40" height="40"></a>
 <main>
 <nav class="builders">Query builders: <a href="g4.html">propositional and first-order logic (G4+)</a> · <a href="modal.html">modal logic (G4m, nkm)</a> · <a href="../nkt/composer.html">temporal logic (Volpe)</a> · <b>refutation trees (BethToBell)</b></nav>
-<h1>BethToBell — classical and intuitionistic refutation trees</h1>
-<p class="sub">A classical tree in the unsigned style of Jeffrey, then an intuitionistic tree in the style of Bell, DeVidi and Solomon, for propositional and first-order logic. When a tree stays open, the countermodel is read on its open branches, and checked.</p>
+<h1>BethToBell — intuitionistic and classical refutation trees</h1>
+<p class="sub">An intuitionistic tree in the style of Bell, DeVidi and Solomon, then a classical tree in the unsigned style of Jeffrey, for propositional and first-order logic. When a tree stays open, the countermodel is read on its open branches, and checked. The query is run in SWI-Tinker; Ctrl-M draws the trees.</p>
 
 <div class="panel">
   <label class="title" for="seq">Formula or sequent</label>
@@ -31,217 +31,41 @@
   <div class="hint">A formula, or premisses separated by commas, then ⊢ and a conclusion. Use lowercase letters for propositions, predicates, names and variables; put the scope of a quantifier in parentheses: <code>∀x (s(x) → m(x))</code>. ASCII also works: <code>~ &amp; | =&gt; &lt;=&gt; # ![x]: ?[x]: |-</code>. Equality and function symbols are not supported here (use G4+).</div>
   <div class="warn" id="warn"></div>
 
-  <label class="title">Trees</label>
-  <div class="choices">
-    <label title="the Bell tree is drawn only if the Beth tree closes"><input type="radio" name="order" value="beth_first" checked> classical first (Beth, then Bell)</label>
-    <label title="the Beth tree is drawn only if the Bell tree stays open"><input type="radio" name="order" value="bell_first"> intuitionistic first (Bell, then Beth)</label>
-  </div>
-  <div class="choices">
-    <label><input type="checkbox" id="both"> both trees in any case</label>
-    <label title="line numbers, and the rule that wrote each line"><input type="checkbox" id="numbers"> line numbers and rules</label>
-  </div>
-
   <div id="query"></div>
   <div class="actions">
-    <button type="button" id="draw" disabled>Draw the trees</button>
-    <button type="button" id="run" class="second">Run in SWI-Tinker</button>
+    <button type="button" id="run">Run in SWI-Tinker</button>
     <button type="button" id="copy">Copy the query</button>
     <select id="examples" aria-label="Examples">
       <option value="">Examples…</option>
     </select>
   </div>
-  <div id="status">Loading SWI-Prolog…</div>
+  <div class="hint">The query loads the BethToBell demo of SWI-Tinker (<code>examples/bethtobell.pl</code>, also in its menu), which replaces <code>prove/1</code> of G4+: SWI-Prolog says so (“Redefined static procedure prove/1”); reload SWI-Tinker to get G4+ back. <code>prove(Formula)</code> gives the intuitionistic (Bell) tree, then the classical (Beth) tree, their verdicts and countermodels, and the LaTeX source of the trees (qtree). Press <b>Ctrl-M</b> to draw the trees, Ctrl-M again to hide them.</div>
 </div>
-
-<div id="out"></div>
 
 <h2>How to read the trees</h2>
 <p>The <b>Beth tree</b> starts from the negation of the formula and applies the rules of classical logic; a ticked line (✓) has been developed. Universal formulas are never ticked: they are instantiated with every name of the path. A path closes (×) when it contains a formula and its negation. A path stops at a loop (↺) when applying UI to the names introduced by EI would only repeat lines already written, with new names; its countermodel is then completed on the names of the path and checked. If every path closes, the formula is classically valid; otherwise the open path marked ⊙ gives a countermodel, whose domain is the set of names on the path.</p>
-<p>The <b>Bell tree</b> starts from ?F, read “F is not (yet) known”. A horizontal line opens a new stage of knowledge, or world (w₁, w₂, …); asserted formulas are transported into it, but ?-formulas are not. Several ?→, ?¬ or ?∀ formulas in one world give a <i>fork</i>, one prong each: one closed prong closes the branch. ?∀x A opens a new world with a new name, so that domains grow. If the tree closes, the formula is intuitionistically valid; otherwise the Kripke countermodel is read on the tree: in each world an open path, and at each fork <i>all</i> the prongs.</p>
-<p>With “line numbers and rules”, each line ends with the rule that wrote it and the number of the line it comes from; hovering over a line highlights that line. Classical quantifier rules: UI, NQ, EI; intuitionistic ones: IUI, IEI, ?EI, ?UI (Bell, DeVidi and Solomon, rules 2.1–2.3 and 5.1–5.4). <b>R3</b> is the economy rule added by this program: ?(A → B) gives ?B in place when A is already asserted in the world, and ?¬A or ?∀x A are satisfied in place when the world already refutes them. It makes the propositional method a decision procedure. In first-order logic the search is bounded: a formula may stay undetermined (⋮), which is unavoidable, since intuitionistic first-order logic is undecidable.</p>
+<p>The <b>Bell tree</b> starts from ?F, read “F is not (yet) known”. A horizontal line opens a new state of knowledge (sk₁, sk₂, …, named just below the line); asserted formulas are transported into it, but ?-formulas are not. Only ?-formulas are ticked: an asserted formula stays active in every later state. Several ?→, ?¬ or ?∀ formulas in one state give a <i>fork</i>, one prong each: one closed prong closes the branch. ?∀x A opens a new state with a new name, so that domains grow. If the tree closes, the formula is intuitionistically valid; otherwise the Kripke countermodel is read on the tree: in each state an open path, and at each fork <i>all</i> the prongs.</p>
+<p>Each line ends with the rule that wrote it and the number of the line it comes from; in the trees drawn by Ctrl-M, hovering over a line highlights that line. Classical quantifier rules: UI, NQ, EI; intuitionistic ones: IUI, IEI, ?EI, ?UI (Bell, DeVidi and Solomon, rules 2.1–2.3 and 5.1–5.4). <b>R3</b> is the economy rule added by this program: ?(A → B) gives ?B in place when A is already asserted in the state, and ?¬A or ?∀x A are satisfied in place when the state already refutes them. It makes the propositional method a decision procedure. In first-order logic the search is bounded: a formula may stay undetermined (⋮), which is unavoidable, since intuitionistic first-order logic is undecidable.</p>
 
 <footer>
-BethToBell: the tree methods of J. L. Bell, D. DeVidi and G. Solomon, <i>Logical Options</i> (Broadview, 2001), completed with the economy rule R3. Program written by Claude (Anthropic) for Joseph Vidal-Rosset. The trees are drawn in the page, in the spirit of Wolfgang Schwarz's <a href="https://www.umsu.de/trees/">Tree Proof Generator</a>; in SWI-Tinker, <code>b2b_help.</code> lists the commands, and <code>b2b(F, [latex(commented)])</code> gives the LaTeX source (qtree).
+BethToBell: the tree methods of J. L. Bell, D. DeVidi and G. Solomon, <i>Logical Options</i> (Broadview, 2001), completed with the economy rule R3. Program written by Claude (Anthropic) for Joseph Vidal-Rosset. The trees drawn by Ctrl-M follow the spirit of Wolfgang Schwarz's <a href="https://www.umsu.de/trees/">Tree Proof Generator</a>; in SWI-Tinker, <code>b2b_help.</code> lists the other commands.
 </footer>
 </main>
 
 <script src="lz-string.min.js"></script>
 <script src="composer.js"></script>
 <script src="g4.js"></script>
-<script src="b2b-tree.js"></script>
 <script>
 (function () {
   "use strict";
-  // where SWI-Prolog (WASM) and the prover are found on the server
-  var SWIPL_BUNDLE = "/wasm/swipl-bundle.js";
-  var PROVER = "../b2b/bethtobell.pl";
-
   var seq = document.getElementById("seq");
   var warn = document.getElementById("warn");
-  var status = document.getElementById("status");
-  var drawBtn = document.getElementById("draw");
-  var out = document.getElementById("out");
-  var prolog = null;
-
-  function order() { return document.querySelector("input[name=order]:checked").value; }
-  function options() {
-    var o = [];
-    if (order() === "bell_first") o.push("order(bell_first)");
-    if (document.getElementById("both").checked) o.push(order() === "bell_first" ? "also_beth(true)" : "also_bell(true)");
-    if (document.getElementById("numbers").checked) o.push("latex(commented)");
-    return o;
-  }
   function formula() { return G4.toFormula(seq.value.trim()); }
   function query() {
-    var o = options();
-    return "b2b(" + formula() + (o.length ? ", [" + o.join(", ") + "]" : "") + ").";
+    return "consult('examples/bethtobell.pl'), prove(" + formula() + ").";
   }
-
-  // ---------------------------------------------------------------- output
-  function el(tag, cls, text) {
-    var e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
-    return e;
-  }
-  function ms(t) { return t.cpu_ms.toFixed(1) + " ms, " + t.inferences.toLocaleString("en") + " inferences"; }
-
-  function verdict(r, which) {
-    var p = el("p");
-    if (which === "beth") {
-      if (r.skipped) { p.innerHTML = "<b>Classical:</b> <span class='valid'>valid</span>, since intuitionistically valid (no Beth tree needed)."; return p; }
-      var txt = { closed: ["valid", "all branches of the Beth tree close"],
-                  open: ["not valid", "the Beth tree has an open branch, so the formula is not intuitionistically valid either"],
-                  unknown: ["undetermined", "resource limit reached"] }[r.status];
-      p.innerHTML = "<b>Classical:</b> <span class='" + (r.status === "closed" ? "valid" : r.status === "open" ? "invalid" : "unknown") + "'>" + txt[0] + "</span> — " + txt[1] + ". ";
-    } else {
-      var txt2 = { closed: ["valid", "the Bell tree closes"],
-                   open: ["not valid", "the Bell tree has an open finished branch"],
-                   unknown: ["undetermined", "resource limit reached"] }[r.status];
-      p.innerHTML = "<b>Intuitionistic:</b> <span class='" + (r.status === "closed" ? "valid" : r.status === "open" ? "invalid" : "unknown") + "'>" + txt2[0] + "</span> — " + txt2[1] + ". ";
-    }
-    p.appendChild(el("span", "time", "(" + ms(r.time) + ")"));
-    return p;
-  }
-
-  function classicalModel(r, fo) {
-    var box = el("div", "modelbox");
-    box.appendChild(el("h3", null, "Classical countermodel, read on the branch marked ⊙"));
-    var m = r.model, txt;
-    if (fo && m.loop) txt = "The branch stops at a loop (↺): applying UI to the names introduced by EI would only repeat lines already written, with new names, for ever. Domain D = {" + m.domain.join(", ") + "}; true on the branch: " + (m.fixed.length ? m.fixed.join(", ") : "none") + "; false on the branch: " + (m.denied.length ? m.denied.join(", ") : "none") + "; added by the completion: " + (m.added.length ? m.added.join(", ") : "none") + "; all other atoms false.";
-    else if (fo) txt = "Domain D = {" + m.domain.join(", ") + "}; true atoms: " + (m["true"].length ? m["true"].join(", ") : "none") + "; all other atoms false.";
-    else txt = "True: " + (m["true"].length ? m["true"].join(", ") : "no atom") + "; all other atoms false.";
-    box.appendChild(el("p", null, txt));
-    box.appendChild(el("p", "check" + (r.check ? "" : " fail"),
-      r.check ? "Checked: the formula is false in this model (a one-world Kripke model)." : "CHECK FAILED"));
-    return box;
-  }
-
-  function kripkeModel(r, fo) {
-    var box = el("div", "modelbox");
-    box.appendChild(el("h3", null, "Kripke countermodel, read on the tree"));
-    box.appendChild(el("p", "legend", "In each world an open path (leaves marked ⊙), at each fork all the prongs; a world forces the atoms asserted in it" + (fo ? "; D is its domain." : ".")));
-    var t = el("div");
-    box.appendChild(t);
-    B2BTree.renderKripke(r.model, t, fo);
-    box.appendChild(el("p", "check" + (r.check ? "" : " fail"),
-      r.check ? "Checked: the first world does not force the formula." : "CHECK FAILED"));
-    return box;
-  }
-
-  function section(n, title, r, fo, kind, numbers) {
-    var s = el("section", "tree-sec");
-    s.appendChild(el("h2", null, n + ". " + title));
-    if (kind === "bell") s.appendChild(el("p", "legend", "A horizontal line opens a new world; asserted formulas are transported into it (only those used there are written)."));
-    var t = el("div");
-    s.appendChild(t);
-    B2BTree.render(r.tree, t, { numbers: numbers });
-    if (r.status === "open") s.appendChild(kind === "beth" ? classicalModel(r, fo) : kripkeModel(r, fo));
-    return s;
-  }
-
-  function show(res) {
-    out.innerHTML = "";
-    if (res.error) { status.className = "err"; status.textContent = "Error: " + res.error; return; }
-    status.className = ""; status.textContent = "";
-    var numbers = document.getElementById("numbers").checked;
-    var sum = el("div", "summary");
-    sum.appendChild(el("p", null, "Formula: " + res.formula));
-    var first = res.order === "bell_first" ? ["bell", "beth"] : ["beth", "bell"];
-    first.forEach(function (k) { if (res[k]) sum.appendChild(verdict(res[k], k)); });
-    out.appendChild(sum);
-    var n = 1;
-    first.forEach(function (k) {
-      var r = res[k];
-      if (!r || r.skipped) return;
-      out.appendChild(section(n++, k === "beth" ? "Classical Beth tree" : "Intuitionistic Bell tree", r, res.first_order, k, numbers));
-    });
-    var det = el("details"); det.id = "latexbox";
-    det.appendChild(el("summary", null, "LaTeX source (qtree)"));
-    var cp = el("button", null, "Copy the LaTeX source"); cp.id = "copylatex"; cp.type = "button";
-    var pre = el("pre", null, res.latex); pre.id = "latex";
-    cp.addEventListener("click", function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(res.latex).catch(function () {});
-      cp.textContent = "Copied"; setTimeout(function () { cp.textContent = "Copy the LaTeX source"; }, 1200);
-    });
-    det.appendChild(cp); det.appendChild(pre);
-    out.appendChild(det);
-  }
-
-  function draw() {
-    if (!prolog) return;
-    if (G4.capitals(seq.value)) { warn.textContent = "Capital letters are read by Prolog as variables: write p, q, s(x), a, b …"; return; }
-    var f = formula(), o = "[" + options().join(",") + "]";
-    status.className = ""; status.textContent = "Working…";
-    drawBtn.disabled = true;
-    setTimeout(function () {
-      try {
-        var r = prolog.query("b2b_web(T, O, J)", { T: f, O: o }).once();
-        if (!r || !r.J) throw new Error("no answer from the prover");
-        show(JSON.parse(r.J));
-      } catch (e) {
-        status.className = "err"; status.textContent = "Error: " + (e.message || e);
-      } finally { drawBtn.disabled = false; }
-    }, 20);
-  }
-
-  // ------------------------------------------------------- SWI-Prolog (WASM)
-  function loadScript(src) {
-    return new Promise(function (ok, ko) {
-      var s = document.createElement("script");
-      s.src = src; s.onload = ok; s.onerror = function () { ko(new Error("cannot load " + src)); };
-      document.head.appendChild(s);
-    });
-  }
-  loadScript(SWIPL_BUNDLE)
-    .then(function () { return SWIPL({ arguments: ["-q"] }); })
-    .then(function (m) {
-      return fetch(PROVER).then(function (r) {
-        if (!r.ok) throw new Error("cannot load " + PROVER);
-        return r.text();
-      }).then(function (src) {
-        try { m.FS.mkdir("/b2b"); } catch (e) {}
-        m.FS.writeFile("/b2b/bethtobell.pl", src);
-        m.prolog.query("use_module('/b2b/bethtobell.pl')").once();
-        prolog = m.prolog;
-        status.textContent = "Ready.";
-        drawBtn.disabled = false;
-      });
-    })
-    .catch(function (e) { status.className = "err"; status.textContent = "Error: " + e.message; });
-
-  // Enter draws the trees (registered before Composer.init, which would
-  // otherwise send the query to SWI-Tinker)
-  seq.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") { e.stopImmediatePropagation(); e.preventDefault(); draw(); }
-  });
-  drawBtn.addEventListener("click", draw);
-
-  function example(group, label, text, ord) {
-    return { group: group, label: label, apply: function () {
-      seq.value = text;
-      document.querySelector("input[name=order][value=" + (ord || "beth_first") + "]").checked = true;
-    } };
+  function example(group, label, text) {
+    return { group: group, label: label, apply: function () { seq.value = text; } };
   }
   var P = "Propositional logic", Q = "First-order logic";
   Composer.init({

@@ -59,7 +59,8 @@
 % =========================================================================
 
 :- module(bethtobell,
-          [ b2b/1, b2b/2,
+          [ b2b_prove/1,
+            b2b/1, b2b/2,
             b2b_all/2, b2b_all/3,
             b2b_help/0, b2b_version/1,
             b2b_parse/2,
@@ -74,7 +75,7 @@
 :- use_module(library(option)).
 :- use_module(library(pairs)).
 
-b2b_version('1.3').
+b2b_version('1.5').
 
 % The G4+ operator table, declared in module user so that formulas typed
 % at the top level read the same way with or without G4+ (identical to
@@ -584,9 +585,21 @@ b2b_bell(F, Opts, Tree, St) :-
     bell_run(F, Opts, FC, Tree0, St0),
     (   first_order(F), St0 = open(K, _), empty_domain(K)
     ->  fresh(FC, A),
-        bell_run(F, Opts, [A|FC], Tree, St1)
-    ;   Tree = Tree0, St1 = St0 ),
-    select_open(St1, St).
+        bell_run(F, Opts, [A|FC], Tree1, St1)
+    ;   Tree1 = Tree0, St1 = St0 ),
+    select_open(St1, St),
+    untick_tree(Tree1, Tree).
+
+% In Bell trees only ?-formulas are ticked: an asserted formula stays
+% active, since it is transported into every later state of knowledge
+% (Logical Options, ch. 5).  The lines keep their identity (o/5 term),
+% so that the numbering and the references between lines are unchanged.
+untick_tree(node(H, L, Ch, Mk), node(H, L1, Ch1, Mk)) :-
+    maplist(untick_line, L, L1),
+    maplist(untick_tree, Ch, Ch1).
+
+untick_line(e(O, t, F, _, U), e(O, t, F, n, U)) :- !.
+untick_line(E, E).
 
 bell_run(F, Opts, D, Tree, St) :-
     set_limits(Opts),
@@ -981,9 +994,9 @@ model_text(m(D, As), S) :-
 kripke_text(K, Prop, Ind, S) :-
     K = k(W, D, V, Ks),
     maplist([A,X]>>term_to_atom(A, X), V, VX), atomic_list_concat(VX, ', ', VS),
-    atomic_list_concat(D, ',', DS),
-    (   Prop == true -> format(string(S0), "~*c~w : {~w}~n", [Ind, 32, W, VS])
-    ;   format(string(S0), "~*c~w : domain {~w}, atoms {~w}~n", [Ind, 32, W, DS, VS]) ),
+    atomic_list_concat(D, ',', DS), sk_name(W, WN),
+    (   Prop == true -> format(string(S0), "~*c~w : {~w}~n", [Ind, 32, WN, VS])
+    ;   format(string(S0), "~*c~w : domain {~w}, atoms {~w}~n", [Ind, 32, WN, DS, VS]) ),
     I1 is Ind+4,
     kripke_texts(Ks, Prop, I1, Ss),
     atomic_list_concat([S0|Ss], S).
@@ -1099,7 +1112,7 @@ block_text(Mode, node(H, Ls, Ch, Mk), Text, Rest) :-
     ;   Mk == limit -> append(Rows0, ['$\\vdots$'], Rows)
     ;   Rows = Rows0 ),
     atomic_list_concat(Rows, ' \\\\ ', Body),
-    (   H = world(W, yes) -> wtex(W, WT), format(atom(Head), "{\\scriptsize $~w$} \\\\ \\hline ", [WT])
+    (   H = world(W, yes) -> wtex(W, WT), format(atom(Head), "\\hline {\\scriptsize $~w$} \\\\ ", [WT])
     ;   H = world(W, no)  -> wtex(W, WT), format(atom(Head), "{\\scriptsize $~w$} \\\\ ", [WT])
     ;   Head = '' ),
     (   Mk == fork, Ch = [Only]
@@ -1129,7 +1142,10 @@ number_tree(node(_, Ls, Ch, _), N0, N) :-
     foldl(number_tree, Ch, N1, N).
 root_bracket(S0, S) :- ( sub_atom(S0, 0, 2, _, '[.') -> S = S0 ; format(atom(S), "[.~w ]", [S0]) ).
 
-wtex(W, S) :- atom_concat(w, N, W), format(atom(S), "w_{~w}", [N]).
+wtex(W, S) :- atom_concat(w, N, W), format(atom(S), "\\mathit{sk}_{~w}", [N]).
+
+% the name shown for a world: sk0, sk1, ... (state of knowledge)
+sk_name(W, S) :- ( atom(W), atom_concat(w, N, W) -> atom_concat(sk, N, S) ; S = W ).
 
 set_tex(L, S) :-
     (   L == [] -> S = '\\varnothing'
@@ -1174,6 +1190,43 @@ b2b(F0, Opts) :-
     ;   option(latex(false), Opts) -> true
     ;   format("~n%%% ---- LaTeX source (qtree) ----~n"),
         write_doc(current_output, Mode, [F-R]) ).
+
+% ------------------------------------------------------------------------
+% b2b_prove(+Formula): the command of the SWI-Tinker menu demo, where it is
+% called by prove/1.  Both trees, the intuitionistic (Bell) tree first,
+% then the classical (Beth) tree, with line numbers and rules; the verdicts
+% and countermodels in text, then the LaTeX source of the trees (qtree),
+% which Ctrl-M draws in SWI-Tinker.
+b2b_prove(F0) :-
+    b2b_parse(F0, F),
+    solve(F, [order(bell_first), also_beth(true), also_bell(true)], R),
+    report(F, R),
+    console_latex(F, R).
+
+console_latex(F, r(_, Beth, Bell)) :-
+    ( first_order(F) -> Prop = false ; Prop = true ),
+    format("~n%%% BethToBell trees -- LaTeX source (packages qtree, amssymb).~n", []),
+    format("%%% Press Ctrl-M to see the trees, Ctrl-M again to hide them.~n", []),
+    (   Bell = res(KT, KS, _)
+    ->  format("~n% BethToBell: intuitionistic Bell tree~n", []),
+        console_tree(KT),
+        (   KS = open(K)
+        ->  kripke_qtree(K, Prop, MQ0), root_bracket(MQ0, MQ),
+            format("~n% BethToBell: Kripke countermodel~n\\Tree ~w~n", [MQ])
+        ;   true )
+    ;   true ),
+    (   Beth = res(BT, _, _)
+    ->  format("~n% BethToBell: classical Beth tree~n", []),
+        console_tree(BT)
+    ;   true ),
+    nl.
+
+console_tree(T) :-
+    qtree_root(commented, T, Q),
+    atom_length(Q, Len),
+    (   Len > 60000
+    ->  format("% (too large to be printed: ~D characters of qtree source)~n", [Len])
+    ;   format("\\Tree ~w~n", [Q]) ).
 
 latex_mode(Opts, Mode) :- ( option(latex(commented), Opts) -> Mode = commented ; Mode = plain ).
 
@@ -1225,8 +1278,8 @@ report(F, r(Order, Beth, Bell)) :-
     g4_text(F, FS),
     format("~nFormula: ~w~n", [FS]),
     (   Order == bell_first
-    ->  report_bell(F, Bell), report_beth(F, Beth, Bell)
-    ;   report_beth(F, Beth, Bell), report_bell(F, Bell) ).
+    ->  report_bell(F, Bell, Beth), report_beth(F, Beth, Bell)
+    ;   report_beth(F, Beth, Bell), report_bell(F, Bell, Beth) ).
 
 report_beth(_, none, res(_, closed, _)) :- !,
     format("Classical: valid, since intuitionistically valid (no Beth tree drawn).~n").
@@ -1242,8 +1295,8 @@ report_beth(F, res(_, BS, Tb), _) :-
     ;   format("Classical (Beth tree): limit reached -- no classical verdict.~n") ),
     time_line('Beth', Tb).
 
-report_bell(_, none) :- !.
-report_bell(F, res(_, KS, Tk)) :-
+report_bell(_, none, _) :- !.
+report_bell(F, res(_, KS, Tk), Beth) :-
     ( first_order(F) -> Prop = false ; Prop = true ),
     (   KS == closed
     ->  format("Intuitionistic (Bell tree): closed -- intuitionistically valid.~n")
@@ -1252,6 +1305,8 @@ report_bell(F, res(_, KS, Tk)) :-
         format("Intuitionistic (Bell tree): open -- not intuitionistically valid.~n"),
         format("  Kripke countermodel (~w):~n", [Chk2]),
         kripke_text(K, Prop, 4, KT), format("~w", [KT])
+    ;   Beth = res(_, open(_), _)
+    ->  format("Intuitionistic (Bell tree): limit reached -- but not intuitionistically valid, since not classically valid (see the Beth tree).~n")
     ;   format("Intuitionistic (Bell tree): limit reached -- undetermined.~n") ),
     time_line('Bell', Tk).
 
@@ -1277,7 +1332,7 @@ write_body(O, Mode, F, r(Order, Beth, Bell)) :-
     ->  format(O, "{\\small Lines are numbered; each line ends with the rule that wrote it and the number of the line it comes from. ", []),
         format(O, "Classical rules: UI, NQ, EI (Bell, DeVidi \\& Solomon, \\emph{Logical Options}, rules 2.1--2.3); ", []),
         format(O, "intuitionistic rules: IUI, IEI, ?EI, ?UI (rules 5.1--5.4); R3: the economy rule of this program; ", []),
-        format(O, "transp.: a formula transported into a new world.}~n~n", [])
+        format(O, "transp.: a formula transported into a new state of knowledge.}~n~n", [])
     ;   true ),
     (   Order == bell_first
     ->  body_bell(O, Mode, F, Bell, 1), body_beth(O, Mode, F, Beth, Bell, 2)
@@ -1332,16 +1387,17 @@ body_bell(O, Mode, F, res(KT, KS, _), N) :-
     ( first_order(F) -> Prop = false ; Prop = true ),
     format(O, "\\subsection*{~w. Intuitionistic Bell tree}~n~n", [N]),
     tree_out(O, Mode, KT),
-    format(O, "{\\small Each horizontal line opens a new world (named above the line); ", []),
-    format(O, "asserted formulas are transported into it (only those used there are written). ", []),
+    format(O, "{\\small Each horizontal line opens a new state of knowledge ($\\mathit{sk}_1$, $\\mathit{sk}_2$, \\dots, named below the line); ", []),
+    format(O, "asserted formulas are transported into it (only those used there are written), ", []),
+    format(O, "and only ?-formulas are ticked: asserted formulas stay active in the later states. ", []),
     format(O, "In a fork, one closed prong closes the branch.}~n~n", []),
     (   KS == closed
     ->  format(O, "The tree is closed: $~w$ is intuitionistically valid.~n~n", [FT])
     ;   KS = open(K)
     ->  format(O, "The tree has an open finished branch: $~w$ is not intuitionistically valid.~n~n", [FT]),
-        format(O, "\\textbf{Kripke countermodel} read on the tree: in each world, an open branch ", []),
+        format(O, "\\textbf{Kripke countermodel} read on the tree: in each state of knowledge, an open branch ", []),
         format(O, "(leaves marked $\\odot$); at each fork, \\emph{all} the prongs. ", []),
-        format(O, "A world forces the atoms asserted in it, transported ones included", []),
+        format(O, "A state of knowledge forces the atoms asserted in it, transported ones included", []),
         ( Prop == true -> format(O, ".~n~n", []) ; format(O, "; its domain is the set of names available in it.~n~n", []) ),
         kripke_qtree(K, Prop, MQ0), root_bracket(MQ0, MQ),
         format(O, "\\begin{center}~n\\Tree ~w~n\\end{center}~n~n", [MQ]),
@@ -1432,7 +1488,8 @@ bell_json(F, res(T, S, Tm), obj([status-str(SS), tree-TJ, model-MJ, check-bool(C
         ( \+ b2b_forces(K, F), kripke_ok(K) -> C = true ; C = false )
     ;   ( S == closed -> SS = closed ; SS = unknown ), MJ = null, C = true ).
 
-kripke_json(k(W, D, V, Ks), obj([name-str(W), domain-arr(DJ), atoms-arr(VJ), children-arr(KJ)])) :-
+kripke_json(k(W0, D, V, Ks), obj([name-str(W), domain-arr(DJ), atoms-arr(VJ), children-arr(KJ)])) :-
+    sk_name(W0, W),
     maplist([X, str(X)]>>true, D, DJ),
     maplist([A, str(U)]>>uni_atom(A, U), V, VJ),
     maplist(kripke_json, Ks, KJ).
@@ -1532,6 +1589,8 @@ b2b_help :-
     write('*                  BethToBell  (Beth -> Bell trees)              *'), nl,
     write('*****************************************************************'), nl,
     write('## MAIN COMMANDS'), nl,
+    write('  b2b_prove(Formula).           - both trees (Bell, then Beth), LaTeX;'), nl,
+    write('                                  called by prove/1 in the SWI-Tinker demo'), nl,
     write('  b2b(Formula).                 - verdicts, countermodels, timings, LaTeX'), nl,
     write('  b2b(Formula, Options).        - same, with options:'), nl,
     write('      latex(false)                no LaTeX source'), nl,
@@ -1540,7 +1599,7 @@ b2b_help :-
     write('      order(bell_first)           intuitionistic tree first'), nl,
     write('      also_bell(true)             Bell tree even if not classically valid'), nl,
     write('      also_beth(true)             Beth tree even if intuitionistically valid'), nl,
-    write('      max_constants(N)            names per branch/world (default 6)'), nl,
+    write('      max_constants(N)            names per branch or state (default 6)'), nl,
     write('      max_steps(N)                tree steps (default 200000)'), nl,
     write('  b2b_all([F1,F2,...], Path).   - one LaTeX document for several formulas'), nl,
     write('## SYNTAX (as in G4+)'), nl,
@@ -1552,6 +1611,7 @@ b2b_help :-
     write('  b2b(?[y]:(d(y) => ![x]:d(x))).              % drinker'), nl,
     write('## READING THE TREES'), nl,
     write('  Beth: unsigned tree from ~F.  Bell: ?A = A not asserted;'), nl,
-    write('  a horizontal line opens a new world; x closed, o open, (.) open'), nl,
+    write('  a horizontal line opens a new state of knowledge (sk1, sk2, ...);'), nl,
+    write('  only ?-formulas are ticked; x closed, o open, (.) open'), nl,
     write('  branch used for the countermodel; dots: resource limit.'), nl,
     write('  Rules: Bell, DeVidi & Solomon, Logical Options (2001).'), nl.

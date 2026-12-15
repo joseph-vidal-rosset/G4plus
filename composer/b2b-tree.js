@@ -4,8 +4,11 @@
 // each line highlighted, comes from Wolfgang Schwarz's Tree Proof
 // Generator (umsu.de/trees); no code is taken from it.
 //
-//   B2BTree.render(tree, container, { numbers: true|false })
+//   B2BTree.render(tree, container, { numbers, tex, kripke })  -> redraw()
 //   B2BTree.renderKripke(model, container, firstOrder)
+// With tex: true (SWI-Tinker, Ctrl-M), formulas, names and rules are TeX,
+// written between \( \) for MathJax; call the returned redraw() once
+// MathJax has typeset the tree, since the edges depend on the layout.
 //
 // A tree node is { world, line, lines: [...], mark, children: [...] }:
 //   world  name of the world (Bell) or null (Beth)
@@ -35,8 +38,9 @@ var B2BTree = (function () {
   }
 
   function worldName(w) {
-    return w.replace(/^w(\d+)$/, function (m, d) {
-      return "w" + d.split("").map(function (c) { return SUB[+c]; }).join("");
+    // states of knowledge: sk0, sk1, ... (the prover may also send w0, w1, ...)
+    return w.replace(/^(?:w|sk)(\d+)$/, function (m, d) {
+      return "sk" + d.split("").map(function (c) { return SUB[+c]; }).join("");
     });
   }
 
@@ -45,20 +49,22 @@ var B2BTree = (function () {
     if (l.n !== null) d.setAttribute("data-n", l.n);
     if (l.from !== null) d.setAttribute("data-from", l.from);
     if (opts.numbers && l.n !== null) d.appendChild(el("span", "num", l.n + "."));
-    d.appendChild(el("span", "f", l.f));
+    d.appendChild(el("span", "f", opts.tex ? "\\(" + l.f + "\\)" : l.f));
     if (l.chk) d.appendChild(el("span", "chk", "✓"));
-    if (l["new"]) d.appendChild(el("span", "new", "(" + l["new"] + " new)"));
+    if (l["new"]) d.appendChild(el("span", "new", "(" + (opts.tex ? "\\(" + l["new"] + "\\)" : l["new"]) + " new)"));
     if (opts.numbers && l.rule) {
       d.appendChild(el("span", "just", "[" + l.rule + (l.from !== null ? " " + l.from : "") + "]"));
     }
     return d;
   }
 
-  // the block of a node, with the name of its world above its line
+  // the block of a node; the name of a new state of knowledge is written
+  // below its horizontal line, inside the block, so that it cannot be read
+  // as belonging to the state above (the first one has no line)
   function blockEl(node, opts) {
     var w = el("div", "bwrap");
-    if (node.world) w.appendChild(el("div", "wname", worldName(node.world)));
     var b = el("div", "block" + (node.line ? " world" : ""));
+    if (node.world) (node.line ? b : w).appendChild(el("div", "wname", worldName(node.world)));
     node.lines.forEach(function (l) { b.appendChild(lineEl(l, opts)); });
     if (node.loop && node.loop.length) {
       var sk = node.loop.slice(0, 4).join(", ") + (node.loop.length > 4 ? ", …" : "");
@@ -133,12 +139,14 @@ var B2BTree = (function () {
     requestAnimationFrame(redraw);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(redraw);
     if (onLayout) onLayout(wrap);
-    return wrap;
+    return redraw;
   }
 
   function render(tree, container, opts) {
     opts = opts || {};
-    mount(nodeEl(tree, opts), container, hover);
+    var content = nodeEl(tree, opts);
+    if (opts.kripke) content.classList.add("kripke");
+    return mount(content, container, hover);
   }
 
   // a Kripke model, drawn as a tree of worlds
@@ -155,7 +163,7 @@ var B2BTree = (function () {
     var t = kripkeNode(model, fo);
     var content = nodeEl(t, {});
     content.classList.add("kripke");
-    mount(content, container);
+    return mount(content, container);
   }
 
   return { render: render, renderKripke: renderKripke, worldName: worldName };

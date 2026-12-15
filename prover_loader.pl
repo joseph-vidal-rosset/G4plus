@@ -30,6 +30,5 @@
     )
 )).
 :- ['nkt/nkt.pl'].
-:- ['b2b/bethtobell.pl'].
 % Load G4m, G4+ for modal logic (module g4m), used by nkm
 :- ['g4m/g4m.pl'].
