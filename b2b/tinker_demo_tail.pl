@@ -9,3 +9,8 @@
 % back.
 % -------------------------------------------------------------------------
 user:prove(F) :- bethtobell:b2b_prove(F).
+
+% The other commands of the module, in user too: in SWI-Tinker a query
+% consult('examples/...') may import them into another module than user.
+:- module_property(bethtobell, exports(Es)),
+   forall(member(P, Es), catch(user:import(bethtobell:P), _, true)).

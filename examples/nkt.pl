@@ -3072,3 +3072,8 @@ html_entry(S, entry(Title, Seq, Opts0, Note), PO) :-
 % one of them per page.
 % -------------------------------------------------------------------------
 user:prove(S) :- nkt:nkt_weakest(S).
+
+% The other commands of the module, in user too: in SWI-Tinker a query
+% consult('examples/...') may import them into another module than user.
+:- module_property(nkt, exports(Es)),
+   forall(member(P, Es), catch(user:import(nkt:P), _, true)).
