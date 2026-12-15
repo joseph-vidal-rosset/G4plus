@@ -12,17 +12,19 @@ T=${1:?usage: deploy-composer.sh TINKER_DIR}
 [ -f "$T/tinker.html" ] || { echo "no tinker.html in $T"; exit 1; }
 mkdir -p "$T/composer" "$T/nkt"
 cp composer/composer.css composer/composer.js composer/lz-string.min.js \
-   composer/g4.js composer/g4.html composer/modal.html "$T/composer/"
+   composer/g4.js composer/g4.html composer/modal.html \
+   composer/b2b.html composer/b2b-tree.js composer/b2b.css "$T/composer/"
 cp nkt/web/composer.html "$T/nkt/composer.html"
-NEW='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="composer/modal.html" target="_blank">modal logic (G4m, nkm)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a></div>'
+NEW='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="composer/modal.html" target="_blank">modal logic (G4m, nkm)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a> · <a href="composer/b2b.html" target="_blank">refutation trees (BethToBell)</a></div>'
+OLD4='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="composer/modal.html" target="_blank">modal logic (G4m, nkm)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a></div>'
 OLD3='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a> · <a href="composer/modal.html" target="_blank">modal logic</a></div>'
 OLD1='<div>Temporal logic (Volpe): <a href="nkt/composer.html" target="_blank">nkt query builder</a></div>'
 OLD2='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a></div>'
-if grep -qF 'modal logic (G4m, nkm)' "$T/tinker.html"; then
+if grep -qF 'refutation trees (BethToBell)' "$T/tinker.html"; then
     echo "banner already up to date"
 else
     done=no
-    for OLD in "$OLD1" "$OLD2" "$OLD3"; do
+    for OLD in "$OLD1" "$OLD2" "$OLD3" "$OLD4"; do
         if [ $done = no ] && grep -qF "$OLD" "$T/tinker.html"; then
             cp "$T/tinker.html" "$T/tinker.html.bak-composer"
             sed -i "s#$OLD#$NEW#" "$T/tinker.html"
@@ -45,6 +47,16 @@ if [ -f g4m/g4m.pl ]; then
             printf "\n:- ['g4m/g4m.pl'].\n" >> "$T/prover_loader.pl"
         fi
         echo "prover_loader.pl: G4m added (backup: prover_loader.pl.bak-g4m)"
+    fi
+fi
+# BethToBell (b2b/bethtobell.pl): its page loads it by itself, and
+# prover_loader.pl loads it too, for b2b/1 in SWI-Tinker
+if [ -f b2b/bethtobell.pl ]; then
+    mkdir -p "$T/b2b" && cp b2b/bethtobell.pl "$T/b2b/bethtobell.pl"
+    if ! grep -qF "b2b/bethtobell.pl" "$T/prover_loader.pl"; then
+        cp "$T/prover_loader.pl" "$T/prover_loader.pl.bak-b2b"
+        printf "\n:- ['b2b/bethtobell.pl'].\n" >> "$T/prover_loader.pl"
+        echo "prover_loader.pl: BethToBell added (backup: prover_loader.pl.bak-b2b)"
     fi
 fi
 echo "query builders installed in $T"
