@@ -39,7 +39,7 @@
       <option value="">Examples…</option>
     </select>
   </div>
-  <div class="hint">The query loads the BethToBell demo of SWI-Tinker (<code>examples/bethtobell.pl</code>, also in its menu), which replaces <code>prove/1</code> of G4+: SWI-Prolog says so (“Redefined static procedure prove/1”); reload SWI-Tinker to get G4+ back. <code>prove(Formula)</code> gives the intuitionistic (Bell) tree, then the classical (Beth) tree, their verdicts and countermodels, and the LaTeX source of the trees (qtree). Press <b>Ctrl-M</b> to draw the trees, Ctrl-M again to hide them.</div>
+  <div class="hint">The query loads (once per page) the BethToBell demo of SWI-Tinker (<code>examples/bethtobell.pl</code>, also in its menu), which replaces <code>prove/1</code> of G4+: SWI-Prolog says so (“Redefined static procedure prove/1”); reload SWI-Tinker to get G4+ back. <code>prove(Formula)</code> gives the intuitionistic (Bell) tree, then the classical (Beth) tree, their verdicts and countermodels, and the LaTeX source of the trees (qtree). Press <b>Ctrl-M</b> to draw the trees, Ctrl-M again to hide them.</div>
 </div>
 
 <h2>How to read the trees</h2>
@@ -62,7 +62,7 @@ BethToBell: the tree methods of J. L. Bell, D. DeVidi and G. Solomon, <i>Logical
   var warn = document.getElementById("warn");
   function formula() { return G4.toFormula(seq.value.trim()); }
   function query() {
-    return "consult('examples/bethtobell.pl'), prove(" + formula() + ").";
+    return "ensure_loaded('examples/bethtobell.pl'), prove(" + formula() + ").";
   }
   function example(group, label, text) {
     return { group: group, label: label, apply: function () { seq.value = text; } };

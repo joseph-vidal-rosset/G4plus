@@ -2804,7 +2804,8 @@ nkm_help :-
 
 nkt_help_short(S) :-
     format(S, 'Systems:    kt (default), k4t, kl, linq~n', []),
-    format(S, 'Weakest system: prove("...") in the SWI-Tinker demos (nkt_weakest/1, nkm_weakest/1)~n', []),
+    format(S, 'SWI-Tinker demos: prove("...") finds the weakest system; prove(System:"...")~n', []),
+    format(S, '            is nkt("...", System) (nkm in the modal demo)~n', []),
     format(S, 'Conditions: trans, ser (= ser_r, ser_l), ser_r, ser_l, dens~n', []),
     format(S, 'Other:      tl, lemma(S), output(text), tree(false), fitch(false),~n', []),
     format(S, '            max_depth(N), max_worlds(N), inferences(N), geo_max(N)~n', []),
