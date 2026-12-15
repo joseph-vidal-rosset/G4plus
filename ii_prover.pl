@@ -50,6 +50,39 @@ g4mic_ax(At,_Cj,_Dj,_I0,_IA,_IO,_IT,_Qt,Fl,Delta, _, _, SkolemIn, SkolemIn, _,
         unify_with_occurs_check(A, B)
     ).
 
+% safe_memberchk(?A, +Formulas, +FV)
+% memberchk/2 for formulas that may contain quantifiers.  Bound variables
+% are Prolog variables (![x-X]:...), so plain unification can capture
+% them: it once matched an instance ?[y-B]:r(T,B) of ![x-T]: ?[y-B]:r(x,y)
+% with ?[y-C]:r(C,C), binding T to the bound variable C, and G4+ then
+% "proved" ![x]: ?[y]:r(x,y) => ?[y]:r(y,y).  A match is accepted only if,
+% after unification, the bound variables of A are distinct unbound
+% variables and none of them occurs in the free variables FV (the
+% instantiation variables of the proof search).
+safe_memberchk(A, L, FV) :-
+    member(B, L),
+    A = B,
+    binders_sane(A, FV), !.
+
+binders_sane(F, FV) :-
+    binder_vars(F, Bs),
+    maplist(var, Bs),
+    sort(Bs, Ss), length(Bs, N), length(Ss, N),
+    term_variables(FV, FVs),
+    \+ ( member(X, Bs), member(Y, FVs), X == Y ).
+
+binder_vars(F, []) :- var(F), !.
+binder_vars(![_-X]:A, [X|Bs]) :- !, binder_vars(A, Bs).
+binder_vars(?[_-X]:A, [X|Bs]) :- !, binder_vars(A, Bs).
+binder_vars(F, Bs) :-
+    compound(F), F =.. [Op|As], memberchk(Op, [&, '|', =>, <=>, ~]), !,
+    binder_vars_list(As, Bs).
+binder_vars(_, []).
+
+binder_vars_list([], []).
+binder_vars_list([A|As], Bs) :-
+    binder_vars(A, B1), binder_vars_list(As, B2), append(B1, B2, Bs).
+
 % atomic_formula(+F): F has no logical connective as principal symbol.
 % The five shapes are listed as clause heads of connective_shape/1 rather
 % than as name/arity pairs looked up by functor/3: SWI indexes a
@@ -269,7 +302,7 @@ g4mic_proves(At,Cj,Dj,I0,IA,IO,IT,Qt,Fl,Delta, FV, Th, SI, SO, LL,
 g4mic_proves(At,Cj,Dj,I0,IA,IO,IT,Qt,Fl,Delta, FV, Th, SI, SO, LL,
              l0cond(Fl>Delta, P)) :-
     select((A => B), Fl, Fl0),
-    memberchk(A, Fl0),
+    safe_memberchk(A, Fl0, FV),
     ( LL == minimal, B == # -> true ; ! ),
     gamma_remove((A => B), At,Cj,Dj,I0,IA,IO,IT,Qt, Atg,Cjg,Djg,I0g,IAg,IOg,ITg,Qtg),
     gamma_insert(B, Atg,Cjg,Djg,I0g,IAg,IOg,ITg,Qtg, At1,Cj1,Dj1,I01,IA1,IO1,IT1,Qt1),
@@ -333,13 +366,13 @@ g4mic_proves(At,Cj,Dj,I0,IA,IO,IT,Qt,Fl,Delta, FV, Th, SI, SO, LL,
              lorto(Fl>Delta, P)) :-
     select(((A | B) => C), IO, IO0), !,
     selectchk(((A | B) => C), Fl, Fl0),
-    ( memberchk(A, Fl0), memberchk(B, Fl0) ->
+    ( safe_memberchk(A, Fl0, FV), safe_memberchk(B, Fl0, FV) ->
       gamma_insert_list([(B=>C), (A=>C)], At,Cj,Dj,I0,IA,IO0,IT,Qt, At1,Cj1,Dj1,I01,IA1,IO1,IT1,Qt1),
       Fl1 = [(B=>C), (A=>C)|Fl0]
-    ; memberchk(A, Fl0) ->
+    ; safe_memberchk(A, Fl0, FV) ->
       gamma_insert((A=>C), At,Cj,Dj,I0,IA,IO0,IT,Qt, At1,Cj1,Dj1,I01,IA1,IO1,IT1,Qt1),
       Fl1 = [(A=>C)|Fl0]
-    ; memberchk(B, Fl0) ->
+    ; safe_memberchk(B, Fl0, FV) ->
       gamma_insert((B=>C), At,Cj,Dj,I0,IA,IO0,IT,Qt, At1,Cj1,Dj1,I01,IA1,IO1,IT1,Qt1),
       Fl1 = [(B=>C)|Fl0]
     ;
