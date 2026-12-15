@@ -72,6 +72,7 @@
 % =========================================================================
 
 :- module(nkt, [ nkt_version/1,
+                 nkt_weakest/1, nkm_weakest/1,
                  nkt/1, nkt/2, nkt/3,
                  nkm/1, nkm/2, nkm/3, nkm_help/0, nkm_page/0,
                  nkt_parse/3, nkt_parse_lf/2,
@@ -86,10 +87,12 @@
                  nkt_html/2, nkt_html/3
                ]).
 
-% G4m (../g4m/g4m.pl), when it is there: the sequent proofs of nkm
-:- prolog_load_context(directory, D),
-   atom_concat(D, '/../g4m/g4m.pl', F),
-   (   exists_file(F) -> use_module(F, []) ; true ).
+% G4m (../g4m/g4m.pl), when it is there and not loaded yet (in SWI-Tinker,
+% prover_loader.pl loads it at start): the sequent proofs of nkm
+:- (   current_module(g4m) -> true
+   ;   prolog_load_context(directory, D),
+       atom_concat(D, '/../g4m/g4m.pl', F),
+       (   exists_file(F) -> use_module(F, []) ; true ) ).
 
 
 % Standard operators, local to this module: a host program (G4+ and
@@ -2678,6 +2681,94 @@ nkm(S) :- nkm(S, k).
 nkm(S, Opts) :- nkm(S, Opts, _), !.
 nkm(S, Opts, R) :- with_lang(modal, nkt(S, Opts, R)).
 
+% -------------------------------------------------------------------------
+% nkt_weakest(+Sequent), nkm_weakest(+Sequent): prove/1 of the SWI-Tinker
+% demos (examples/nkt.pl, examples/nkm.pl).  As G4+ finds the weakest of
+% minimal, intuitionistic and classical logic, these find the systems in
+% which the sequent is valid, from the weakest: Kt, K4t, Kl, Lin.Q (tense
+% logic), K, D, T, B, K4, S4, S5 (modal logic).  The verdict in each system
+% is the one of the countermodel tree (a countermodel, or the tree closes,
+% or undetermined within the size bound).  Then the countermodels of the
+% strongest systems in which the sequent is not valid, and the proof in the
+% weakest system in which it is (the first one in the list, if there are
+% two that are not comparable, such as B and S4).
+% Code: Claude (Anthropic), for Joseph Vidal-Rosset.
+% -------------------------------------------------------------------------
+nkt_weakest(S) :- with_lang(temporal, weakest(S)).
+nkm_weakest(S) :- with_lang(modal, weakest(S)).
+
+weakest_systems(Ss) :- ( modal -> Ss = [k, d, t, b, k4, s4, s5] ; Ss = [kt, k4t, kl, linq] ).
+
+% stronger(S1, S2): S2 proves at least what S1 proves (fewer frames)
+stronger(S, S).
+stronger(S1, S2) :- strictly_stronger(S1, S2).
+strictly_stronger(S1, S2) :- weaker_than(S1, S2).
+strictly_stronger(S1, S3) :- weaker_than(S1, S2), strictly_stronger(S2, S3).
+weaker_than(k, d).  weaker_than(d, t).  weaker_than(t, b).  weaker_than(t, s4).
+weaker_than(k, k4). weaker_than(k4, s4). weaker_than(b, s5). weaker_than(s4, s5).
+weaker_than(kt, k4t). weaker_than(k4t, kl). weaker_than(kl, linq).
+
+system_label(S, L) :-
+    (   modal -> ( modal_system_label(S, L) -> true ; upcase_atom(S, L) )
+    ;   memberchk(S-L, [kt-'Kt', k4t-'K4t', kl-'Kl', linq-'Lin.Q']) ).
+modal_system_label(k4, 'K4'). modal_system_label(s4, 'S4'). modal_system_label(s5, 'S5').
+
+weakest(S) :-
+    nkt_parse_dirs(S, Prems, Cs),
+    weakest_systems(Ss),
+    findall(Sys-V, ( member(Sys, Ss), system_verdict(Prems, Cs, Sys, V) ), SVs),
+    format('~n=== ~w~n', [S]),
+    ( modal -> Lang = 'modal' ; Lang = 'tense' ),
+    format('    Validity in the ~w systems, from the weakest:~n', [Lang]),
+    forall(member(Sys-V, SVs),
+           ( system_label(Sys, L), verdict_word(V, W), format('      ~w~t~13|~w~n', [L, W]) )),
+    findall(Sys, member(Sys-closed, SVs), Valid),
+    findall(Sys, member(Sys-countermodel, SVs), Invalid),
+    include(minimal_in(Valid), Valid, MinValid),
+    include(maximal_in(Invalid), Invalid, MaxInvalid),
+    (   MinValid = [Best|_]
+    ->  maplist(system_label, MinValid, MVL), atomic_list_concat(MVL, ' and ', MVS),
+        format('    Weakest system(s) in which it is valid: ~w.~n', [MVS])
+    ;   findall(Sys, member(Sys-unknown, SVs), Unk),
+        (   Unk == []
+        ->  format('    Valid in none of these systems.~n')
+        ;   maplist(system_label, Unk, UL), atomic_list_concat(UL, ' and ', US),
+            format('    Shown valid in none of these systems (undetermined in ~w).~n', [US]) )
+    ),
+    (   MaxInvalid == [] -> true
+    ;   maplist(system_label, MaxInvalid, MIL), atomic_list_concat(MIL, ' and ', MIS),
+        format('    Countermodels in ~w, the strongest systems in which it is not valid~n    (they are countermodels in the weaker systems too):~n', [MIS]),
+        forall(member(Sys, MaxInvalid), run_system(S, Sys, [tree(false)]))
+    ),
+    (   nonvar(Best)
+    ->  system_label(Best, BL), format('~n    The proof in ~w:~n', [BL]),
+        run_system(S, Best, [])
+    ;   true ),
+    !.
+
+run_system(S, Sys, Opts) :-
+    (   modal -> nkm(S, [Sys|Opts]) ; nkt(S, [Sys|Opts]) ).
+
+% the verdict of the countermodel tree in one system; a biconditional is
+% valid if both directions are
+system_verdict(Prems, Cs, Sys, V) :-
+    normalize_opts([Sys], _, Frame),
+    findall(V1, ( member(C, Cs), nkt_countermodel(Prems, C, Frame, 7, CM), cm_verdict(CM, V1) ), Vs),
+    (   memberchk(countermodel, Vs) -> V = countermodel
+    ;   memberchk(unknown, Vs) -> V = unknown
+    ;   V = closed ).
+
+cm_verdict(countermodel(_), countermodel) :- !.
+cm_verdict(closed, closed) :- !.
+cm_verdict(_, unknown).
+
+verdict_word(closed, 'valid (the countermodel tree closes)').
+verdict_word(countermodel, 'not valid (countermodel)').
+verdict_word(unknown, 'undetermined (no countermodel within the size bound)').
+
+minimal_in(Valid, S) :- \+ ( member(S2, Valid), S2 \== S, stronger(S2, S) ).
+maximal_in(Invalid, S) :- \+ ( member(S2, Invalid), S2 \== S, stronger(S, S2) ).
+
 nkm_page :-
     URL = 'https://g4-mic.vidal-rosset.net/wasm/composer/modal.html',
     format('Query builder: ~w~n', [URL]),
@@ -2713,6 +2804,7 @@ nkm_help :-
 
 nkt_help_short(S) :-
     format(S, 'Systems:    kt (default), k4t, kl, linq~n', []),
+    format(S, 'Weakest system: prove("...") in the SWI-Tinker demos (nkt_weakest/1, nkm_weakest/1)~n', []),
     format(S, 'Conditions: trans, ser (= ser_r, ser_l), ser_r, ser_l, dens~n', []),
     format(S, 'Other:      tl, lemma(S), output(text), tree(false), fitch(false),~n', []),
     format(S, '            max_depth(N), max_worlds(N), inferences(N), geo_max(N)~n', []),

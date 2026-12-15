@@ -167,6 +167,19 @@ test(modal_page_options) :-
     findall(V, ( member(P, Rest), once(sub_atom(P, Bf, _, _, '"')), sub_atom(P, 0, Bf, _, V),
                  V \== '', \+ sub_atom(V, _, _, _, ' ') ), Vs0),
     sort(Vs0, Vs), Vs \== [],
-    forall(member(V, Vs), nkt:with_lang(modal, nkt:normalize_opts([V], _, _))).
+    % auto: the weakest system, prove/1 of the SWI-Tinker demo (no option)
+    forall(( member(V, Vs), V \== auto ), nkt:with_lang(modal, nkt:normalize_opts([V], _, _))).
+
+% prove/1 of the SWI-Tinker demo: the weakest modal systems
+test(weakest_t) :-
+    with_output_to(string(Out), nkm_weakest("□p → p")),
+    sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: T.").
+test(weakest_b_s5) :-
+    with_output_to(string(Out), nkm_weakest("p → □◇p")),
+    sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: B."),
+    sub_string(Out, _, _, _, "Countermodels in S4").
+test(weakest_k) :-
+    with_output_to(string(Out), nkm_weakest("□(p → q) → (□p → □q)")),
+    sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: K.").
 
 :- end_tests(modal).
