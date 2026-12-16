@@ -69,10 +69,15 @@
         inner.textContent = "$$" + src + "$$";
         d.appendChild(inner);
       } else if (window.parseFitchProof && window.generateFitchSVG) {
-        var lines = window.parseFitchProof(src);
+        // the box of a fresh label (\boxed{s}, nkt): a thin frame, and the
+        // lines of the SVG may overflow their cell, which is a little too
+        // low for a framed letter
+        var fsrc = src.replace(/\\boxed\{([^{}]*)\}/g, "\\bbox[2.5px,border:1px solid]{$1}");
+        var lines = window.parseFitchProof(fsrc);
         if (!lines || !lines.length) continue;
         d = box("fitch");
-        d.innerHTML = "<div>" + window.generateFitchSVG(lines) + "</div>";
+        d.innerHTML = "<div>" + window.generateFitchSVG(lines)
+          .replace(/<foreignObject /g, '<foreignObject overflow="visible" ') + "</div>";
       } else continue;
       items.push({ end: m.index + src.length, elem: d, redraw: null });
     }
