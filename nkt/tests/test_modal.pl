@@ -192,7 +192,8 @@ test(tinker_prove_tense, [nondet]) :-
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: K4t.").
 test(tinker_prove_relation) :-
     nkt:modal_text("w : □p, w R v ⊢ v : p"), nkt:modal_text("w R v ⊢ v : p"),
-    \+ nkt:modal_text("b : FQ, d < b ⊢ b : PQ").
+    \+ nkt:modal_text("b : FQ, d < b ⊢ b : PQ"),
+    \+ nkt:modal_text("b : FQ, b : FR |- b : F(Q & R)").
 test(tinker_prove_system, [nondet]) :-
     with_output_to(string(O1), nkt_tinker_prove(s4:"□p → □□p")),
     sub_string(O1, _, _, _, "(S4)"),

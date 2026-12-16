@@ -2723,8 +2723,9 @@ modal_text(S) :-
     atom_string(A, S),
     (   member(M, ['□', '◇', '[]', '<>']), sub_atom(A, _, _, _, M)
     ->  true
-    ;   atom_codes(A, Cs), append(_, [C1, 0'R, C2|_], Cs),
-        \+ code_type(C1, alnum), \+ code_type(C2, alnum)
+    ;   % the relation R between two labels (w R v), not an atom R (Q & R)
+        atom_codes(A, Cs), append(_, [C0, 0' , 0'R, 0' , C2|_], Cs),
+        code_type(C0, alnum), code_type(C2, alnum)
     ), !.
 nkm_weakest(S) :- with_lang(modal, weakest(S)).
 
