@@ -1194,19 +1194,18 @@ b2b(F0, Opts) :-
 % ------------------------------------------------------------------------
 % b2b_prove(+Formula): the command of the SWI-Tinker menu demo, where it is
 % called by prove/1.  Both trees, the intuitionistic (Bell) tree first,
-% then the classical (Beth) tree, with line numbers and rules; the verdicts
-% and countermodels in text, then the LaTeX source of the trees (qtree),
-% which Ctrl-M draws in SWI-Tinker.
+% then the classical (Beth) tree: the LaTeX source of the trees (qtree),
+% which SWI-Tinker draws below it, then the verdicts and countermodels in
+% text (the summary comes last, as in G4+).
 b2b_prove(F0) :-
     b2b_parse(F0, F),
     solve(F, [order(bell_first), also_beth(true), also_bell(true)], R),
-    report(F, R),
-    console_latex(F, R).
+    console_latex(F, R),
+    report(F, R).
 
 console_latex(F, r(_, Beth, Bell)) :-
     ( first_order(F) -> Prop = false ; Prop = true ),
     format("~n%%% BethToBell trees -- LaTeX source (packages qtree, amssymb).~n", []),
-    format("%%% Press Ctrl-M to see the trees, Ctrl-M again to hide them.~n", []),
     (   Bell = res(KT, KS, _)
     ->  format("~n% BethToBell: intuitionistic Bell tree~n", []),
         console_tree(KT),

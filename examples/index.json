@@ -21,10 +21,10 @@
   },
   {
     "name": "bethtobell.pl",
-    "comment": "BethToBell: refutation trees, intuitionistic (Bell, DeVidi and Solomon) then classical (Beth); prove(Formula), then Ctrl-M"
+    "comment": "BethToBell: refutation trees, intuitionistic (Bell, DeVidi and Solomon) then classical (Beth); prove(Formula)"
   },
   {
     "name": "nkt.pl",
-    "comment": "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one; then Ctrl-M"
+    "comment": "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one"
   }
 ]

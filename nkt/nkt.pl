@@ -62,7 +62,7 @@
 %                of the proof search (default 4)
 %   latex(false) do not print bussproofs code
 %   output(text) Unicode trees and Fitch proofs (default output(latex):
-%                ASCII text and raw LaTeX, as G4+, for SWI-Tinker's Ctrl-M)
+%                ASCII text and raw LaTeX, as G4+, drawn by SWI-Tinker)
 %   tree(false)  do not print the countermodel tree
 %   fitch(false) do not print the Fitch-style proof (fitch.sty, J. W. Klüwer)
 %   trans_place(use)  keep trans< where it is used (default: as low as
@@ -2477,8 +2477,8 @@ nkt(S, Opts) :- nkt(S, Opts, _), !.
 % nkt(+Sequent, +Opts, -Result)
 %   Result = result(Countermodel, Proof)
 %   output(latex) (default): as G4+ -- plain ASCII text, and the proofs
-%   as raw LaTeX under the section headers that SWI-Tinker renders with
-%   Ctrl-M; output(text): Unicode trees and Fitch proofs in the terminal.
+%   as raw LaTeX under the section headers, which SWI-Tinker draws below
+%   them; output(text): Unicode trees and Fitch proofs in the terminal.
 nkt(S, Opts0, R) :-
     normalize_opts(Opts0, _, _),
     nkt_parse_dirs(S, Prems, Cs),
@@ -2747,16 +2747,28 @@ weakest(S) :-
     nkt_parse_dirs(S, Prems, Cs),
     weakest_systems(Ss),
     findall(Sys-V, ( member(Sys, Ss), system_verdict(Prems, Cs, Sys, V) ), SVs),
-    format('~n=== ~w~n', [S]),
     ( modal -> Lang = 'modal' ; Lang = 'tense' ),
-    format('    Validity in the ~w systems, from the weakest:~n', [Lang]),
-    forall(member(Sys-V, SVs),
-           ( system_label(Sys, L), verdict_word(V, W), format('      ~w~t~13|~w~n', [L, W]) )),
     findall(Sys, member(Sys-closed, SVs), Valid),
     findall(Sys, member(Sys-countermodel, SVs), Invalid),
     include(minimal_in(Valid), Valid, MinValid),
     include(maximal_in(Invalid), Invalid, MaxInvalid),
+    % first the countermodels and the proof, then the summary (as in G4+)
+    format('~n=== ~w~n', [S]),
+    format('    Search for the weakest ~w system in which it is valid.~n', [Lang]),
+    (   MaxInvalid == [] -> true
+    ;   maplist(system_label, MaxInvalid, MIL), atomic_list_concat(MIL, ' and ', MIS),
+        format('    Countermodels in ~w, the strongest systems in which it is not valid~n    (they are countermodels in the weaker systems too):~n', [MIS]),
+        forall(member(Sys, MaxInvalid), run_system(S, Sys, [tree(false)]))
+    ),
     (   MinValid = [Best|_]
+    ->  system_label(Best, BL), format('~n    The proof in ~w:~n', [BL]),
+        run_system(S, Best, [])
+    ;   true ),
+    format('~n=== Summary: ~w~n', [S]),
+    format('    Validity in the ~w systems, from the weakest:~n', [Lang]),
+    forall(member(Sys-V, SVs),
+           ( system_label(Sys, L), verdict_word(V, W), format('      ~w~t~13|~w~n', [L, W]) )),
+    (   MinValid = [_|_]
     ->  maplist(system_label, MinValid, MVL), atomic_list_concat(MVL, ' and ', MVS),
         format('    Weakest system(s) in which it is valid: ~w.~n', [MVS])
     ;   findall(Sys, member(Sys-unknown, SVs), Unk),
@@ -2765,15 +2777,6 @@ weakest(S) :-
         ;   maplist(system_label, Unk, UL), atomic_list_concat(UL, ' and ', US),
             format('    Shown valid in none of these systems (undetermined in ~w).~n', [US]) )
     ),
-    (   MaxInvalid == [] -> true
-    ;   maplist(system_label, MaxInvalid, MIL), atomic_list_concat(MIL, ' and ', MIS),
-        format('    Countermodels in ~w, the strongest systems in which it is not valid~n    (they are countermodels in the weaker systems too):~n', [MIS]),
-        forall(member(Sys, MaxInvalid), run_system(S, Sys, [tree(false)]))
-    ),
-    (   nonvar(Best)
-    ->  system_label(Best, BL), format('~n    The proof in ~w:~n', [BL]),
-        run_system(S, Best, [])
-    ;   true ),
     !.
 
 run_system(S, Sys, Opts) :-

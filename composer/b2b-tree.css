@@ -1,4 +1,4 @@
-/* BethToBell trees: used by the BethToBell page and by SWI-Tinker (Ctrl-M).
+/* BethToBell trees: used by the BethToBell page and by SWI-Tinker.
    Code: Claude (Anthropic), for Joseph Vidal-Rosset. */
 .b2b-tinker { --ink: #1d1d1b; --muted: #666; --line: #d8d4c8; --accent: #7a2b14; }
 .b2b-tinker h4 { margin: 1.2em 0 .3em; }

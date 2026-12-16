@@ -330,7 +330,7 @@ g4m_prove(Prems, Goal, Opts, Level, Proof) :-
 
 % g4m/1,2,3: the report in the layout of G4+ (header, level, SZS status,
 % "Sequent Calculus Proof" section in bussproofs), so that SWI-Tinker
-% renders it with Ctrl-M as it renders the proofs of G4+.
+% draws it as it draws the proofs of G4+.
 g4m(S) :- g4m(S, k).
 g4m(S, Sys) :- g4m(S, Sys, _), !.
 g4m(S, Sys, R) :-

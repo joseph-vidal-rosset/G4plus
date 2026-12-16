@@ -13,7 +13,7 @@
 %                            (k, d, t, b, k4, s4, s5, k5, kd45, kb), as
 %                            nkt("Sequent", System) otherwise (kt, k4t, kl,
 %                            linq); System may be a list: [kl, dens]
-% Ctrl-M draws the proofs.  The query builders write
+% SWI-Tinker draws the proofs.  The query builders write
 % ensure_loaded('examples/nkt.pl'), prove(...): the toplevel checks every
 % predicate of a query before running it, and prove/1 is already there
 % (G4+), whereas nkt/2 and nkm/2 come with the demo.  prove/1 redefines

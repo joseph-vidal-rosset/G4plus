@@ -6,7 +6,7 @@
 //
 //   B2BTree.render(tree, container, { numbers, tex, kripke })  -> redraw()
 //   B2BTree.renderKripke(model, container, firstOrder)
-// With tex: true (SWI-Tinker, Ctrl-M), formulas, names and rules are TeX,
+// With tex: true (SWI-Tinker), formulas, names and rules are TeX,
 // written between \( \) for MathJax; call the returned redraw() once
 // MathJax has typeset the tree, since the edges depend on the layout.
 //

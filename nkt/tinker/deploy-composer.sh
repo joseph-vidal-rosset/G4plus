@@ -14,7 +14,7 @@ mkdir -p "$T/composer" "$T/nkt"
 cp composer/composer.css composer/composer.js composer/lz-string.min.js \
    composer/g4.js composer/g4.html composer/modal.html \
    composer/b2b.html composer/b2b.css composer/b2b-tree.js composer/b2b-tree.css \
-   composer/b2b-tinker.js "$T/composer/"
+   composer/b2b-tinker.js composer/tinker-auto.js "$T/composer/"
 cp nkt/web/composer.html "$T/nkt/composer.html"
 NEW='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="composer/modal.html" target="_blank">modal logic (G4m, nkm)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a> · <a href="composer/b2b.html" target="_blank">refutation trees (BethToBell)</a></div>'
 OLD4='<div>Query builders: <a href="composer/g4.html" target="_blank">propositional and first-order logic (G4+)</a> · <a href="composer/modal.html" target="_blank">modal logic (G4m, nkm)</a> · <a href="nkt/composer.html" target="_blank">temporal logic (Volpe)</a></div>'
@@ -52,7 +52,7 @@ if [ -f g4m/g4m.pl ]; then
 fi
 # BethToBell: a demo of the SWI-Tinker menu (examples/bethtobell.pl, the
 # module and prove/1), no longer loaded at start by prover_loader.pl;
-# Ctrl-M draws its trees (b2b-tinker-patch.py)
+# SWI-Tinker draws its trees (b2b-tinker-patch.py, tinker-auto-patch.py)
 if [ -f b2b/bethtobell.pl ]; then
     mkdir -p "$T/examples"
     cat b2b/bethtobell.pl b2b/tinker_demo_tail.pl > "$T/examples/bethtobell.pl"
@@ -63,11 +63,15 @@ try:
     with open(p, encoding="utf-8") as f: ex = json.load(f)
 except FileNotFoundError:
     ex = []
+comment = "BethToBell: refutation trees, intuitionistic (Bell, DeVidi and Solomon) then classical (Beth); prove(Formula)"
+ex0 = [dict(e) for e in ex]
 if not any(e.get("name") == "bethtobell.pl" for e in ex):
-    ex.append({"name": "bethtobell.pl",
-               "comment": "BethToBell: refutation trees, intuitionistic (Bell, DeVidi and Solomon) then classical (Beth); prove(Formula), then Ctrl-M"})
+    ex.append({"name": "bethtobell.pl", "comment": comment})
+for e in ex:
+    if e.get("name") == "bethtobell.pl": e["comment"] = comment
+if ex != ex0:
     with open(p, "w", encoding="utf-8") as f: json.dump(ex, f, indent=2, ensure_ascii=False)
-    print("examples/index.json: BethToBell demo added")
+    print("examples/index.json: BethToBell demo")
 PYEOF
     if grep -qF "b2b/bethtobell.pl" "$T/prover_loader.pl"; then
         cp "$T/prover_loader.pl" "$T/prover_loader.pl.bak-b2b-demo"
@@ -91,13 +95,15 @@ try:
     with open(p, encoding="utf-8") as f: ex = json.load(f)
 except FileNotFoundError:
     ex = []
-comment = "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one; then Ctrl-M"
+comment = "nkt: tense logic (Volpe) and modal logic (nkm, G4m) in labelled natural deduction; prove(\"...\") finds the weakest system, prove(s4:\"...\") chooses one"
+ex = [dict(e) for e in ex]
+ex0 = [dict(e) for e in ex]
 ex1 = [e for e in ex if e.get("name") != "nkm.pl"]
 if not any(e.get("name") == "nkt.pl" for e in ex1):
     ex1.append({"name": "nkt.pl", "comment": comment})
 for e in ex1:
     if e.get("name") == "nkt.pl": e["comment"] = comment
-if ex1 != ex:
+if ex1 != ex0:
     with open(p, "w", encoding="utf-8") as f: json.dump(ex1, f, indent=2, ensure_ascii=False)
     print("examples/index.json: one demo for tense and modal logic (nkt.pl)")
 PYEOF
@@ -108,4 +114,6 @@ PYEOF
     fi
     mkdir -p "$T/nkt" && cp nkt/nkt.pl "$T/nkt/nkt.pl"
 fi
+# the proofs of each query are drawn when it ends (composer/tinker-auto.js)
+python3 "$(dirname "$0")/tinker-auto-patch.py" "$T/tinker.html"
 echo "query builders installed in $T"

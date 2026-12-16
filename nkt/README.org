@@ -84,9 +84,9 @@ source for the =qtree= package (between the lines =% qtree: begin= and
 =tabular=), then the proofs as raw LaTeX under the
 headers =--- Natural Deduction (tree style) ---= (bussproofs) and
 =--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
-renders with Ctrl-M. MathJax has no qtree and its rendering of trees is
+draws below them. MathJax has no qtree and its rendering of trees is
 not as good as qtree's, so the tree is given as source only and is not
-rendered by Ctrl-M. =output(text)= prints Unicode trees and Fitch
+drawn. =output(text)= prints Unicode trees and Fitch
 proofs for the terminal instead.
 
 Systems are given by name, directly in the list of options (or alone,
@@ -199,7 +199,7 @@ When the countermodel tree closes, nkm first gives the proof found by
 G4m (=g4m/g4m.pl=), G4+ for modal logic, in the layout of G4+: the
 weakest logic in which the formula is valid (minimal, intuitionistic,
 classical), the SZS status, and the "Sequent Calculus Proof" in
-bussproofs, which SWI-Tinker renders with Ctrl-M. G4m is Dyckhoff's G4
+bussproofs, which SWI-Tinker draws. G4m is Dyckhoff's G4
 at each world, with the modal rules of Simpson's labelled calculus, the
 frame conditions as a closure of the accessibility relation; at the
 classical level it adds G4+'s rule IP (indirect proof: to prove x : A,
@@ -440,12 +440,12 @@ when that file exists (=private/= is not under version control), else in
 - 0.8.1 (2026-10-15) — "premiss" instead of "premise" throughout
   (code, output, tests, documentation).
 - 0.8.0 (2026-10-15) — countermodel tree in LaTeX (nested arrays) for
-  Ctrl-M, before the proofs; patch for SWI-Tinker's =tinker.html=.
+  SWI-Tinker, before the proofs; patch for SWI-Tinker's =tinker.html=.
 - 0.7.2 (2026-10-14) — ASCII output writes the conditional =>=, as G4+.
 - 0.7.1 (2026-10-14) — rule labels PI, FI, PE, FE, GI, GE, HI, HE with
   the tense operator in bold, as in the formulas (tree and Fitch).
 - 0.7.0 (2026-10-14) — output as G4+ by default: ASCII text and raw
-  LaTeX under G4+'s section headers (SWI-Tinker, Ctrl-M); Fitch LaTeX
+  LaTeX under G4+'s section headers (SWI-Tinker); Fitch LaTeX
   restricted to =\fa=, =\fh=, =\fj= and =\boxed=; =output(text)= for
   the former Unicode display; =nkt/2= deterministic.
 - 0.6.0 (2026-10-14) — conn< as identification of two points (formulas

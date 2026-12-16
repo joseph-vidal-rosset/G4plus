@@ -19,8 +19,8 @@ Last updated: 2026-10-18 (nkt 0.17.0, branch =nkt=).
 - Proof search (iterative deepening, bounded by =max_depth=, =geo_max=
   and =inferences=); every proof is checked by an independent checker.
 - Output as G4+: ASCII and raw LaTeX; bussproofs (tree style) and
-  Klüwer's fitch.sty (flag style, eigenlabels in =\boxed{}=) rendered by
-  Ctrl-M in SWI-Tinker; the countermodel tree as qtree source only (in a
+  Klüwer's fitch.sty (flag style, eigenlabels in =\boxed{}=) drawn by
+  SWI-Tinker; the countermodel tree as qtree source only (in a
   =center= environment, so that Org's LaTeX preview shows it as is).
 - =make site=: one page per derivation, with the qtree trees compiled
   to SVG, and links that open SWI-Tinker; the list of pages is private

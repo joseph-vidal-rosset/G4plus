@@ -37,7 +37,7 @@
      file for any machine without MathJax installed (a local Apache, for
      one), and when the local path is missing the page fails in silence:
      renderBussproofsWithMathJax() finds MathJax undefined and returns,
-     so Ctrl-M simply stops responding with nothing in the console.
+     so the proofs are simply not drawn, with nothing in the console.
      One file that works everywhere beats 283 KB. Do not "optimise"
      this back to a local path without also solving that. -->
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@4/tex-chtml.js"></script>
@@ -182,10 +182,12 @@
     cursor: not-allowed;
 }
 </style>
-  <!-- BethToBell: Ctrl-M draws the refutation trees -->
+  <!-- BethToBell: the refutation trees -->
   <link rel="stylesheet" href="composer/b2b-tree.css">
   <script src="composer/b2b-tree.js"></script>
   <script src="composer/b2b-tinker.js"></script>
+  <!-- the proofs of each query are drawn when it ends -->
+  <script src="composer/tinker-auto.js"></script>
 </head>
 <body>
 
@@ -1002,11 +1004,10 @@ function shareURL() {
     */
     // ===== END OF MathJax RENDERING =====
 
-    // ===== MANUAL MathJax CONTROL, via Ctrl+M =====
+    // ===== MathJax on demand (the drawings of composer/tinker-auto.js come first) =====
     let mathJaxManualMode = true;  // manual mode on by default
     let mathJaxCurrentlyVisible = false;  // MathJax starts out invisible
 
-    console.log('🎨 MathJax is in MANUAL mode -- press Ctrl+M or Cmd+M to toggle it');
     // ===== END OF MANUAL CONTROL =====
 
 
@@ -1236,6 +1237,8 @@ function shareURL() {
     }
 
     window.convertProofToPNG = convertProofToPNG;
+    window.parseFitchProof = parseFitchProof;     // for composer/tinker-auto.js
+    window.generateFitchSVG = generateFitchSVG;
     window.shareProofURL = shareURL;
 
 document.addEventListener('keydown', function(event) {

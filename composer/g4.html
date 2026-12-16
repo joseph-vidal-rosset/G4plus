@@ -49,7 +49,7 @@
 </div>
 
 <h2>How to read the answer</h2>
-<p>G4+ tries minimal logic first, then intuitionistic logic, then classical logic, and names the weakest of the three in which the formula is valid. With <code>prove</code>, it gives the proof in the sequent calculus G4 and in natural deduction, as a tree and in Fitch style; in SWI-Tinker, press <b>Ctrl-M</b> to see them rendered. A biconditional is proved in both directions, each in its own logic. A sequent P<sub>1</sub>, P<sub>2</sub> ⊢ C is sent to G4+ as the formula (P<sub>1</sub> ∧ P<sub>2</sub>) → C. Formulas with equality or function symbols are proved by nanoCoP alone, as a connection proof. If no proof is found, G4+ reports it with an SZS status.</p>
+<p>G4+ tries minimal logic first, then intuitionistic logic, then classical logic, and names the weakest of the three in which the formula is valid. With <code>prove</code>, it gives the proof in the sequent calculus G4 and in natural deduction, as a tree and in Fitch style; SWI-Tinker draws them. A biconditional is proved in both directions, each in its own logic. A sequent P<sub>1</sub>, P<sub>2</sub> ⊢ C is sent to G4+ as the formula (P<sub>1</sub> ∧ P<sub>2</sub>) → C. Formulas with equality or function symbols are proved by nanoCoP alone, as a connection proof. If no proof is found, G4+ reports it with an SZS status.</p>
 <table>
 <tr><th>logic</th><th>what it adds</th><th>example</th></tr>
 <tr><td>minimal</td><td>the rules for →, ∧, ∨, ∀, ∃, with ¬A as A → ⊥</td><td>(p → q) → (¬q → ¬p)</td></tr>

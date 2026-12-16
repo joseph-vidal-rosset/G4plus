@@ -1,15 +1,16 @@
-// BethToBell in SWI-Tinker: Ctrl-M draws the trees whose LaTeX source
-// (qtree) prove/1 of the BethToBell demo writes in the console.
+// BethToBell in SWI-Tinker: draws the trees whose LaTeX source (qtree)
+// prove/1 of the BethToBell demo writes in the console.
 // Code: Claude (Anthropic), for Joseph Vidal-Rosset.
 //
 // The console holds, after "%%% BethToBell trees", blocks
 //     % BethToBell: <title>
 //     \Tree [.{...} ... ]
-// written by bethtobell.pl (console_latex/2).  Only the blocks of the last
-// run are drawn.  The qtree source is read back into the tree structure of
-// b2b-tree.js, and MathJax (already loaded by SWI-Tinker) typesets the
-// formulas.  The container has the class of the other Ctrl-M renderings
-// (mathjax-proof-container), so that Ctrl-M hides it with them.
+// written by bethtobell.pl (console_latex/2).  The qtree source is read
+// back into the tree structure of b2b-tree.js, and MathJax (already loaded
+// by SWI-Tinker) typesets the formulas.  tinker-auto.js calls
+// B2BTinker.blocksIn and B2BTinker.draw to draw each tree below its source
+// when a query ends; renderB2BTrees() draws those of the last run in one
+// box at the end of the console.
 (function () {
   "use strict";
 
@@ -139,6 +140,33 @@
     return out;
   }
 
+  // every tree of a text, with the position where its source ends
+  function blocksIn(text) {
+    var out = [], re = /% BethToBell: ([^\n%\\]+?)\s*\\Tree\s*(?=\[)/g, m;
+    if (text.indexOf("%%% BethToBell trees") < 0) return out;
+    while ((m = re.exec(text)) !== null) {
+      try {
+        var t = tree(text, re.lastIndex);
+        out.push({ title: m[1].trim(), tree: t, end: t.end });
+        re.lastIndex = t.end;
+      } catch (e) { console.error("BethToBell: cannot read a tree:", e.message); }
+    }
+    return out;
+  }
+
+  // draws one block into the element d; returns the function to call once
+  // MathJax has typeset d
+  function draw(b, d) {
+    var kripke = /countermodel/.test(b.title);
+    try {
+      var t = kripke ? kripkeTree(b.tree) : refTree(b.tree);
+      return B2BTree.render(t, d, { numbers: true, tex: true, kripke: kripke });
+    } catch (e) {
+      d.textContent = "(cannot draw this tree: " + e.message + ")";
+      return function () {};
+    }
+  }
+
   function titleCase(s) { return s.charAt(0).toUpperCase() + s.slice(1); }
 
   function renderB2BTrees() {
@@ -172,7 +200,10 @@
     else done();
   }
 
-  if (typeof window !== "undefined") window.renderB2BTrees = renderB2BTrees;
+  if (typeof window !== "undefined") {
+    window.renderB2BTrees = renderB2BTrees;
+    window.B2BTinker = { blocksIn: blocksIn, draw: draw };
+  }
 
   if (typeof module !== "undefined") module.exports = { blocks: blocks, refTree: refTree, kripkeTree: kripkeTree };
 })();
