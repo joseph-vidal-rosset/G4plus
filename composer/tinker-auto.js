@@ -7,8 +7,10 @@
 // Drawn: bussproofs trees (\begin{prooftree} ... \end{prooftree}: G4+, G4m,
 // nkt), Fitch proofs (\begin{fitch} ... \end{fitch}, with the parser and
 // the SVG writer of tinker.html, which tinker-auto-patch.py exports as
-// window.parseFitchProof and window.generateFitchSVG), and the BethToBell
-// trees (composer/b2b-tinker.js).  Only the output of one query is read:
+// window.parseFitchProof and window.generateFitchSVG), the BethToBell
+// trees (composer/b2b-tinker.js) and the countermodel trees of nkt and nkm
+// (qtree, which MathJax cannot typeset: read back here and drawn by
+// composer/b2b-tree.js).  Only the output of one query is read:
 // each query of the console is a div.tinker-query whose class becomes
 // "complete" (or "more") when it ends (tinker.js).
 (function () {
@@ -48,6 +50,73 @@
     return false;
   }
 
+  // ---- the countermodel trees of nkt/nkm (qtree source, see nkt.pl) ----
+  // \Tree [.{block} child ... ] where a child is [.{block} ... ] or a leaf
+  // {block}; a block is a tabular of rows  n & $formula$ & $rule$ \\
+  // and, last in a leaf, & $\times$ & closed: i,j \\ (or $\circ$, open)
+  var QTREE = /--- Countermodel tree \(LaTeX, qtree\) ---[\s\S]*?% qtree: end/g;
+
+  function qtreeParse(src) {
+    var i = src.indexOf("\\Tree");
+    if (i < 0) throw new Error("no \\Tree");
+    i += 5;
+    function ws() { while (i < src.length && /\s/.test(src[i])) i++; }
+    function group() {        // {...} with nested braces
+      if (src[i] !== "{") throw new Error("{ expected at " + i);
+      var depth = 0, j = i;
+      for (; j < src.length; j++) {
+        if (src[j] === "\\") { j++; continue; }
+        if (src[j] === "{") depth++;
+        else if (src[j] === "}" && --depth === 0) break;
+      }
+      var g = src.slice(i + 1, j);
+      i = j + 1;
+      return g;
+    }
+    function node() {
+      ws();
+      if (src.startsWith("[.", i)) {
+        i += 2;
+        var label = group(), kids = [];
+        for (;;) {
+          ws();
+          if (src[i] === "]") { i++; break; }
+          kids.push(node());
+        }
+        return { label: label, kids: kids };
+      }
+      return { label: group(), kids: [] };
+    }
+    return node();
+  }
+
+  function qtreeBlock(label) {
+    var body = label.replace(/^\s*\\begin\{tabular\}\[t\]\{rll\}/, "").replace(/\\end\{tabular\}\s*$/, "");
+    var lines = [], mark = "inner";
+    body.split(/\\\\\s*(?:\n|$)/).forEach(function (row) {
+      if (!row.trim()) return;
+      var c = row.split(" & ");
+      if (c.length < 3) return;
+      var n = c[0].trim(), f = c[1].trim(), r = c.slice(2).join(" & ").trim();
+      var tex = function (x) { return x.replace(/^\$([\s\S]*)\$$/, "$1"); };
+      if (!n) {
+        if (/\\times/.test(f)) mark = "closed";
+        else if (/\\circ/.test(f)) mark = "open";
+        lines.push({ n: null, f: "\\text{" + r.replace(/[{}\\]/g, "") + "}", from: null });
+        return;
+      }
+      lines.push({ n: n, f: tex(f), from: null, rule: "\\(" + tex(r) + "\\)" });
+    });
+    return { world: null, line: false, lines: lines, mark: mark, children: [] };
+  }
+
+  function qtreeTree(t) {
+    var b = qtreeBlock(t.label);
+    b.children = t.kids.map(qtreeTree);
+    if (b.children.length && b.mark !== "closed" && b.mark !== "open") b.mark = "inner";
+    return b;
+  }
+
   function box(kind) {
     var d = document.createElement("div");
     d.className = "mathjax-proof-container tinker-auto tinker-auto-" + kind;
@@ -80,6 +149,22 @@
           .replace(/<foreignObject /g, '<foreignObject overflow="visible" ') + "</div>";
       } else continue;
       items.push({ end: m.index + src.length, elem: d, redraw: null });
+    }
+    if (window.B2BTree) {
+      QTREE.lastIndex = 0;
+      while ((m = QTREE.exec(text)) !== null) {
+        try {
+          var qt = qtreeTree(qtreeParse(m[0]));
+          var qd = box("qtree");
+          qd.classList.add("b2b-tinker");
+          var qh = document.createElement("h4");
+          qh.textContent = "Countermodel tree";
+          var qi = document.createElement("div");
+          qd.appendChild(qh); qd.appendChild(qi);
+          items.push({ end: m.index + m[0].length, elem: qd,
+                       redraw: window.B2BTree.render(qt, qi, { numbers: true, tex: true }) });
+        } catch (e) { console.error("tinker-auto: cannot read a countermodel tree:", e.message); }
+      }
     }
     if (window.B2BTinker) {
       window.B2BTinker.blocksIn(text).forEach(function (b) {
@@ -134,7 +219,7 @@
     else if ((tries || 0) < 40) setTimeout(function () { whenMathJax(f, (tries || 0) + 1); }, 250);
   }
 
-  var LATEX_MARK = /\\begin\{prooftree\}|\\begin\{fitch\}|%%% BethToBell trees/;
+  var LATEX_MARK = /\\begin\{prooftree\}|\\begin\{fitch\}|%%% BethToBell trees|% qtree: begin/;
 
   // the last query that has ended and has proofs in its output
   function lastQuery() {

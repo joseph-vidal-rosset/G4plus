@@ -84,9 +84,9 @@ source for the =qtree= package (between the lines =% qtree: begin= and
 =tabular=), then the proofs as raw LaTeX under the
 headers =--- Natural Deduction (tree style) ---= (bussproofs) and
 =--- Natural Deduction (flag style) ---= (fitch), which SWI-Tinker
-draws below them. MathJax has no qtree and its rendering of trees is
-not as good as qtree's, so the tree is given as source only and is not
-drawn. =output(text)= prints Unicode trees and Fitch
+draws below them. MathJax has no qtree: SWI-Tinker reads the qtree
+source of the countermodel tree back and draws it with the tree renderer
+of BethToBell (composer/tinker-auto.js). =output(text)= prints Unicode trees and Fitch
 proofs for the terminal instead.
 
 Systems are given by name, directly in the list of options (or alone,
