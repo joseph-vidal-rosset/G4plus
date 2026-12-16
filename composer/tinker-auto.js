@@ -1,15 +1,16 @@
-// SWI-Tinker: draws the proofs of a query as soon as the query ends, each
-// one just below its LaTeX source, so that the summary printed after the
-// proofs stays last.  Code: Claude (Anthropic), for Joseph Vidal-Rosset.
+// SWI-Tinker: Ctrl-M (Cmd-M) draws the proofs of the last query, each one
+// just below its LaTeX source, so that the summary printed after the proofs
+// stays last; Ctrl-M again hides them, and again shows them.  Nothing is
+// drawn unasked: a large proof can take long to draw and much memory.
+// Code: Claude (Anthropic), for Joseph Vidal-Rosset.
 //
 // Drawn: bussproofs trees (\begin{prooftree} ... \end{prooftree}: G4+, G4m,
 // nkt), Fitch proofs (\begin{fitch} ... \end{fitch}, with the parser and
 // the SVG writer of tinker.html, which tinker-auto-patch.py exports as
 // window.parseFitchProof and window.generateFitchSVG), and the BethToBell
-// trees (composer/b2b-tinker.js).  Only the output of the query that has
-// just ended is read: each query of the console is a div.tinker-query whose
-// class becomes "complete" (or "more") when it ends (tinker.js).
-// Ctrl-M (Cmd-M) hides and shows the drawings.
+// trees (composer/b2b-tinker.js).  Only the output of one query is read:
+// each query of the console is a div.tinker-query whose class becomes
+// "complete" (or "more") when it ends (tinker.js).
 (function () {
   "use strict";
 
@@ -128,19 +129,30 @@
     else if ((tries || 0) < 40) setTimeout(function () { whenMathJax(f, (tries || 0) + 1); }, 250);
   }
 
-  var pending = new Map();
-  function schedule(q) {
-    clearTimeout(pending.get(q));
-    pending.set(q, setTimeout(function () {
-      pending.delete(q);
+  var LATEX_MARK = /\\begin\{prooftree\}|\\begin\{fitch\}|%%% BethToBell trees/;
+
+  // the last query that has ended and has proofs in its output
+  function lastQuery() {
+    var qs = document.querySelectorAll(".tinker-query.complete, .tinker-query.more");
+    for (var i = qs.length - 1; i >= 0; i--) {
+      var a = qs[i].querySelector(".query-answers");
+      if (a && LATEX_MARK.test(a.textContent)) return qs[i];
+    }
+    return null;
+  }
+
+  // Ctrl-M: draw the proofs of the last query, or hide them, or show them
+  function toggle() {
+    var q = lastQuery();
+    if (!q) return;
+    if (!q.querySelector(".tinker-auto")) {
+      q.classList.remove("tinker-proofs-hidden");
       whenMathJax(function () {
         try { render(q); } catch (e) { console.error("tinker-auto:", e); }
       });
-    }, 150));
-  }
-
-  function ended(q) {
-    return q.classList.contains("complete") || q.classList.contains("more");
+    } else {
+      q.classList.toggle("tinker-proofs-hidden");
+    }
   }
 
   function start() {
@@ -149,19 +161,12 @@
       ".tinker-auto { white-space: normal; }\n" +
       ".tinker-proofs-hidden .tinker-auto { display: none; }\n";
     document.head.appendChild(style);
-    new MutationObserver(function (records) {
-      records.forEach(function (r) {
-        var q = r.target;
-        if (q.classList && q.classList.contains("tinker-query") && ended(q)) schedule(q);
-      });
-    }).observe(document.body, { attributes: true, attributeFilter: ["class"], subtree: true });
-    // Ctrl-M (Cmd-M): hide or show the drawings, before the handler of
-    // tinker.html (capture phase on window)
+    // before the handler of tinker.html (capture phase on window)
     window.addEventListener("keydown", function (e) {
       if ((e.ctrlKey || e.metaKey) && e.key && e.key.toLowerCase() === "m") {
         e.preventDefault();
         e.stopImmediatePropagation();
-        document.body.classList.toggle("tinker-proofs-hidden");
+        toggle();
       }
     }, true);
   }

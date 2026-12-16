@@ -2,7 +2,7 @@
 r"""Teach SWI-Tinker (tinker.html) to draw the BethToBell trees: loads
 composer/b2b-tree.css, composer/b2b-tree.js and composer/b2b-tinker.js,
 and calls renderB2BTrees() where the bussproofs proofs are rendered on
-demand (tinker-auto-patch.py then draws everything when a query ends).
+demand (tinker-auto-patch.py then draws them below their source).
 The trees are taken from the LaTeX (qtree) that prove/1 of the BethToBell
 demo (examples/bethtobell.pl) writes in the console.
 

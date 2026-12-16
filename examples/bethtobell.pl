@@ -1201,7 +1201,15 @@ b2b_prove(F0) :-
     b2b_parse(F0, F),
     solve(F, [order(bell_first), also_beth(true), also_bell(true)], R),
     console_latex(F, R),
-    report(F, R).
+    report(F, R),
+    teachers_note.
+
+% teachers_note: the last line of the output in SWI-Tinker (WebAssembly,
+% flag emscripten), not in a terminal
+teachers_note :-
+    (   current_prolog_flag(emscripten, true)
+    ->  format("~nTeachers: for the key that draws these proofs, please write to joseph@vidal-rosset.net~n", [])
+    ;   true ).
 
 console_latex(F, r(_, Beth, Bell)) :-
     ( first_order(F) -> Prop = false ; Prop = true ),

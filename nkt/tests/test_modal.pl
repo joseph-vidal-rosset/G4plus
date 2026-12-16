@@ -171,29 +171,29 @@ test(modal_page_options) :-
     forall(( member(V, Vs), V \== auto ), nkt:with_lang(modal, nkt:normalize_opts([V], _, _))).
 
 % prove/1 of the SWI-Tinker demo: the weakest modal systems
-test(weakest_t) :-
+test(weakest_t, [nondet]) :-
     with_output_to(string(Out), nkm_weakest("□p → p")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: T.").
-test(weakest_b_s5) :-
+test(weakest_b_s5, [nondet]) :-
     with_output_to(string(Out), nkm_weakest("p → □◇p")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: B."),
     sub_string(Out, _, _, _, "Countermodels in S4").
-test(weakest_k) :-
+test(weakest_k, [nondet]) :-
     with_output_to(string(Out), nkm_weakest("□(p → q) → (□p → □q)")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: K.").
 
 % prove/1 of the SWI-Tinker demo: the language is read from the text, or
 % from the system
-test(tinker_prove_modal) :-
+test(tinker_prove_modal, [nondet]) :-
     with_output_to(string(Out), nkt_tinker_prove("□p → p")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: T.").
-test(tinker_prove_tense) :-
+test(tinker_prove_tense, [nondet]) :-
     with_output_to(string(Out), nkt_tinker_prove("⊢ b : FFQ → FQ")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: K4t.").
 test(tinker_prove_relation) :-
     nkt:modal_text("w : □p, w R v ⊢ v : p"), nkt:modal_text("w R v ⊢ v : p"),
     \+ nkt:modal_text("b : FQ, d < b ⊢ b : PQ").
-test(tinker_prove_system) :-
+test(tinker_prove_system, [nondet]) :-
     with_output_to(string(O1), nkt_tinker_prove(s4:"□p → □□p")),
     sub_string(O1, _, _, _, "(S4)"),
     with_output_to(string(O2), nkt_tinker_prove([kl, dens]:"⊢ b : FQ → FFQ")),

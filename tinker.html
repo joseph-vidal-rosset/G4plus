@@ -186,7 +186,7 @@
   <link rel="stylesheet" href="composer/b2b-tree.css">
   <script src="composer/b2b-tree.js"></script>
   <script src="composer/b2b-tinker.js"></script>
-  <!-- the proofs of each query are drawn when it ends -->
+  <!-- the proofs of the last query, drawn on demand -->
   <script src="composer/tinker-auto.js"></script>
 </head>
 <body>
@@ -1004,7 +1004,7 @@ function shareURL() {
     */
     // ===== END OF MathJax RENDERING =====
 
-    // ===== MathJax on demand (the drawings of composer/tinker-auto.js come first) =====
+    // ===== MathJax on demand (composer/tinker-auto.js handles the key first) =====
     let mathJaxManualMode = true;  // manual mode on by default
     let mathJaxCurrentlyVisible = false;  // MathJax starts out invisible
 

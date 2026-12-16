@@ -105,7 +105,7 @@ test(composer_options) :-
     forall(( member(V, Vs), V \== auto ), nkt:normalize_opts([V], _, _)).
 
 % prove/1 of the SWI-Tinker demo: the weakest tense system
-test(weakest_k4t) :-
+test(weakest_k4t, [nondet]) :-
     with_output_to(string(Out), nkt_weakest("⊢ b : FFQ → FQ")),
     sub_string(Out, _, _, _, "Weakest system(s) in which it is valid: K4t.").
 

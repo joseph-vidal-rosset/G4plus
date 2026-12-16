@@ -9,7 +9,7 @@
 // back into the tree structure of b2b-tree.js, and MathJax (already loaded
 // by SWI-Tinker) typesets the formulas.  tinker-auto.js calls
 // B2BTinker.blocksIn and B2BTinker.draw to draw each tree below its source
-// when a query ends; renderB2BTrees() draws those of the last run in one
+// on demand; renderB2BTrees() draws those of the last run in one
 // box at the end of the console.
 (function () {
   "use strict";

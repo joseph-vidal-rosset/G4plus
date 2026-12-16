@@ -671,7 +671,8 @@ prove(Left <=> Right) :-
 
     write('==============================================================='), nl,
     write('% SZS status Theorem'), nl,
-    write('Q.E.D.'), nl, nl,!.
+    write('Q.E.D.'), nl, nl,
+    g4_teachers_note, !.
 
 %  ALTERNATIVE Clause - no equality/functions: g4mic
 
@@ -877,7 +878,8 @@ prove(Left <=> Right) :-
 
         % Validation
         tptp_validation_phase(Left <=> Right, 'Theorem'),
-        nl, !.
+        nl,
+        g4_teachers_note, !.
 
 
 % =========================================================================
@@ -906,7 +908,8 @@ prove(Formula) :-
 
     write('==============================================================='), nl,
     write('% SZS status Theorem'), nl,
-    write('Q.E.D.'), nl, nl,!.
+    write('Q.E.D.'), nl, nl,
+    g4_teachers_note, !.
 
 % ALTERNATIVE CLAUSE: No equality/functions -> normal g4mic flow
 prove(Formula) :-
@@ -1006,8 +1009,16 @@ prove(Formula) :-
         write('                  - PHASE 3: VALIDATION                         '), nl,
         write('================================================================'), nl,
         tptp_validation_phase(Formula, 'Theorem'),
-        nl
+        nl,
+        g4_teachers_note
     ; true ).
+
+% g4_teachers_note: the last line of the output in SWI-Tinker (WebAssembly,
+% flag emscripten), not in a terminal
+g4_teachers_note :-
+    (   current_prolog_flag(emscripten, true)
+    ->  format("Teachers: for the key that draws these proofs, please write to joseph@vidal-rosset.net~n", [])
+    ;   true ).
 % =========================================================================
 % HELPERS
 % =========================================================================

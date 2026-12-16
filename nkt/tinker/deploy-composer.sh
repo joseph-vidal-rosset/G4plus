@@ -114,6 +114,6 @@ PYEOF
     fi
     mkdir -p "$T/nkt" && cp nkt/nkt.pl "$T/nkt/nkt.pl"
 fi
-# the proofs of each query are drawn when it ends (composer/tinker-auto.js)
+# the proofs of the last query, drawn on demand (composer/tinker-auto.js)
 python3 "$(dirname "$0")/tinker-auto-patch.py" "$T/tinker.html"
 echo "query builders installed in $T"

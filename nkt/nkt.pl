@@ -2710,7 +2710,8 @@ nkt_weakest(S) :- with_lang(temporal, weakest(S)).
 % or condition (k, d, t, b, k4, s4, s5, k5, kd45, kb, refl, sym, eucl),
 % nkt("...", System) otherwise.
 nkt_tinker_prove(Sys:S) :- !,
-    (   modal_system_spec(Sys) -> nkm(S, Sys) ; nkt(S, Sys) ).
+    (   modal_system_spec(Sys) -> nkm(S, Sys) ; nkt(S, Sys) ),
+    teachers_note.
 nkt_tinker_prove(S) :-
     (   modal_text(S) -> nkm_weakest(S) ; nkt_weakest(S) ).
 
@@ -2777,7 +2778,15 @@ weakest(S) :-
         ;   maplist(system_label, Unk, UL), atomic_list_concat(UL, ' and ', US),
             format('    Shown valid in none of these systems (undetermined in ~w).~n', [US]) )
     ),
+    teachers_note,
     !.
+
+% teachers_note: the last line of the output in SWI-Tinker (WebAssembly,
+% flag emscripten), not in a terminal
+teachers_note :-
+    (   current_prolog_flag(emscripten, true)
+    ->  format("~nTeachers: for the key that draws these proofs, please write to joseph@vidal-rosset.net~n", [])
+    ;   true ).
 
 run_system(S, Sys, Opts) :-
     (   modal -> nkm(S, [Sys|Opts]) ; nkt(S, [Sys|Opts]) ).
