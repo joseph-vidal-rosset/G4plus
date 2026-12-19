@@ -245,7 +245,30 @@
     }
   }
 
+  // Invisible characters typed by accident in a query, such as a
+  // non-breaking space (AltGr+Space on many keyboards, easy to type while
+  // AltGr is still held after AltGr+2 for ~) or a zero-width space from a
+  // paste: SWI-Prolog rejects some of them with "illegal_character", and
+  // the query looks right.  They are replaced by an ordinary space, or
+  // removed, as they are typed in the query field.
+  var ODD_SPACE = /[\u00a0\u1680\u2000-\u200a\u202f\u205f\u3000]/g;
+  var INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u00ad\u200b-\u200d\u2060\ufeff]/g;
+
+  function cleanInput(e) {
+    var t = e.target;
+    if (!t || t.tagName !== "INPUT" || !t.closest(".tinker-console")) return;
+    var v = t.value;
+    ODD_SPACE.lastIndex = 0; INVISIBLE.lastIndex = 0;
+    if (!ODD_SPACE.test(v) && !INVISIBLE.test(v)) return;
+    var pos = t.selectionStart, before = v.slice(0, pos);
+    var clean = function (x) { return x.replace(ODD_SPACE, " ").replace(INVISIBLE, ""); };
+    t.value = clean(v);
+    var p = clean(before).length;
+    try { t.setSelectionRange(p, p); } catch (err) {}
+  }
+
   function start() {
+    document.addEventListener("input", cleanInput, true);
     var style = document.createElement("style");
     style.textContent =
       ".tinker-auto { white-space: normal; }\n" +
